@@ -169,10 +169,10 @@ public class SecurityConfig {
                                             """);
                         })
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(converter)))
-                        .addFilterBefore(
-                                new ExpiredTokenPublicAccessFilter(jwtDecoder),
-                                BearerTokenAuthenticationFilter.class)
-                        .addFilterAfter(new PasswordChangeRequiredFilter(), BearerTokenAuthenticationFilter.class)
+                .addFilterBefore(
+                        new ExpiredTokenPublicAccessFilter(jwtDecoder),
+                        BearerTokenAuthenticationFilter.class)
+                .addFilterAfter(new PasswordChangeRequiredFilter(), BearerTokenAuthenticationFilter.class)
                 .build();
     }
 }

@@ -192,12 +192,12 @@ public class TestCaseService {
                     throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "CODE_INVALID_VALUE");
                 int length = content.getBytes(StandardCharsets.UTF_8).length;
                 if (length > TestCaseLimits.MAX_FILE_BYTES)
-                    throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "CODE_TEST_CASE_IMPORT_TOO_LARGE");
+                    throw new ResponseStatusException(HttpStatus.CONTENT_TOO_LARGE, "CODE_TEST_CASE_IMPORT_TOO_LARGE");
                 bytes += length;
             }
         }
         if (bytes > TestCaseLimits.MAX_BATCH_BYTES)
-            throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "CODE_TEST_CASE_IMPORT_TOO_LARGE");
+            throw new ResponseStatusException(HttpStatus.CONTENT_TOO_LARGE, "CODE_TEST_CASE_IMPORT_TOO_LARGE");
     }
 
     private void markTestCasesUnsynced(Long problemId) {

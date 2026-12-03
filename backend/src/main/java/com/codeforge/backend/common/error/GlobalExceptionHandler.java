@@ -55,7 +55,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
     public ResponseEntity<ApiErrorResponse> handleUploadTooLarge(
             org.springframework.web.multipart.MaxUploadSizeExceededException exception, HttpServletRequest request) {
-        return error(HttpStatus.PAYLOAD_TOO_LARGE, "CODE_TEST_CASE_IMPORT_TOO_LARGE", request);
+        return error(HttpStatus.CONTENT_TOO_LARGE, "CODE_TEST_CASE_IMPORT_TOO_LARGE", request);
     }
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);

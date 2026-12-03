@@ -212,8 +212,9 @@ public class ProblemService {
     }
 
     @Transactional(readOnly = true)
-    public ProblemResponse authoring(Long id) {
+    public ProblemResponse authoring(Long id, Long userId, boolean canManageProblems) {
         Problem problem = problemRepository.findById(id).orElseThrow(() -> new ProblemNotFoundException(id));
+        requireCanEdit(problem, userId, canManageProblems);
         return ProblemResponse.from(problem, List.of(), true);
     }
 

@@ -22,7 +22,6 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -68,10 +67,9 @@ public class ProblemController {
     @PreAuthorize("isAuthenticated()")
     public ProblemResponse edit(
             Authentication authentication,
-            @AuthenticationPrincipal Jwt jwt,
             @PathVariable Long id,
             @Valid @RequestBody ProblemRequest request) {
-        Long userId = Long.parseLong(jwt.getSubject());
+        Long userId = Long.parseLong(authentication.getName());
         boolean canManageProblems = canManageProblems(authentication);
         return problemService.edit(id, request, userId, canManageProblems);
     }
@@ -152,9 +150,11 @@ public class ProblemController {
     }
 
     @GetMapping("/{id}/authoring")
-    @PreAuthorize("hasAnyRole('ADMIN', 'PROBLEM_MANAGER')")
-    public ProblemResponse authoring(@PathVariable Long id) {
-        return problemService.authoring(id);
+    @PreAuthorize("isAuthenticated()")
+    public ProblemResponse authoring(
+        @PathVariable Long id, 
+        Authentication authentication) {
+        return problemService.authoring(id, Long.parseLong(authentication.getName()), canManageProblems(authentication));
     }
 
     @PostMapping("/{id}/run")
@@ -172,6 +172,13 @@ public class ProblemController {
                 && authentication.getAuthorities().stream()
                         .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority())
                                 || "ROLE_PROBLEM_MANAGER".equals(authority.getAuthority()));
+    }
+
+    private boolean canManageProblems(Jwt jwt) {
+        return jwt != null
+                && jwt.getClaimAsStringList("roles") != null
+                && (jwt.getClaimAsStringList("roles").contains("ADMIN")
+                        || jwt.getClaimAsStringList("roles").contains("PROBLEM_MANAGER"));
     }
 
     @PostMapping("/{id}/submit-review")
