@@ -29,8 +29,6 @@ public record ProblemRequest(
 
 		Boolean spjEnabled,
 		@Size(max = 65_536) String spjSource,
-		
-		Boolean enabled,
 
 		@Size(max = 20) Set<@NotNull @Positive Long> tagIds,
 

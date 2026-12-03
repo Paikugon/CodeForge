@@ -4,6 +4,7 @@ import com.codeforge.backend.problem.dto.ProblemRequest;
 import com.codeforge.backend.problem.dto.ProblemListResponse;
 import com.codeforge.backend.problem.dto.ProblemResponse;
 import com.codeforge.backend.problem.enums.ProblemDifficulty;
+import com.codeforge.backend.problem.enums.ProblemStatus;
 import com.codeforge.backend.problem.model.Problem;
 import com.codeforge.backend.problem.repository.ProblemRepository;
 import com.codeforge.backend.submission.repository.SubmissionRepository;
@@ -91,7 +92,7 @@ public class ProblemService {
             problem.setCreatedBy(creator);
         }
         applySpj(problem, request);
-        problem.setEnabled(request.enabled() == null || request.enabled());
+        // problem is drafted by default
         replaceTags(problem, request.tagIds());
         try {
             Problem saved = problemRepository.saveAndFlush(problem);
@@ -130,14 +131,14 @@ public class ProblemService {
     @Transactional(readOnly = true)
     public Page<ProblemListResponse> findAll(
             Pageable pageable,
-            Boolean enabled,
+            ProblemStatus status,
             ProblemDifficulty difficulty,
             List<Long> tagIds,
             boolean isAdmin) {
         List<Long> normalizedTagIds = normalizeTagIds(tagIds);
         return withSubmissionStats(
                 problemRepository.findAllSummaries(
-                        isAdmin ? enabled : Boolean.TRUE,
+                        isAdmin ? status : ProblemStatus.PUBLISHED,
                         difficulty,
                         normalizedTagIds,
                         normalizedTagIds == null ? 0 : normalizedTagIds.size(),
@@ -146,15 +147,15 @@ public class ProblemService {
 
     @Transactional(readOnly = true)
     public Page<ProblemListResponse> findAll(Pageable pageable) {
-        return findAll(pageable, true, null, null, false);
+        return findAll(pageable, ProblemStatus.PUBLISHED, null, null, false);
     }
 
     @Transactional(readOnly = true)
     public Page<ProblemListResponse> findAll(
             Pageable pageable,
-            Boolean enabled,
+            ProblemStatus status,
             boolean isAdmin) {
-        return findAll(pageable, enabled, null, null, isAdmin);
+        return findAll(pageable, status, null, null, isAdmin);
     }
 
     @Transactional(readOnly = true)
@@ -168,7 +169,7 @@ public class ProblemService {
         return withSubmissionStats(
                 problemRepository.findSolvedByUserId(
                         userId,
-                        isAdmin ? null : Boolean.TRUE,
+                        isAdmin ? null : ProblemStatus.PUBLISHED,
                         difficulty,
                         normalizedTagIds,
                         normalizedTagIds == null ? 0 : normalizedTagIds.size(),
@@ -191,7 +192,7 @@ public class ProblemService {
         return withSubmissionStats(
                 problemRepository.findUnsolvedByUserId(
                         userId,
-                        isAdmin ? null : Boolean.TRUE,
+                        isAdmin ? null : ProblemStatus.PUBLISHED,
                         difficulty,
                         normalizedTagIds,
                         normalizedTagIds == null ? 0 : normalizedTagIds.size(),
@@ -215,24 +216,14 @@ public class ProblemService {
         Problem problem = problemRepository.findById(id).orElseThrow(() -> new ProblemNotFoundException(id));
         return ProblemResponse.from(problem, List.of(), true);
     }
-
-    @Transactional
-    public void updateVisibilityBatch(List<Long> ids, boolean enabled) {
-        if (ids == null || ids.isEmpty() || ids.size() > 100 || new java.util.HashSet<>(ids).size() != ids.size()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "CODE_REQUEST_VALIDATION_FAILED");
-        }
-        List<Problem> selected = problemRepository.findSelectedForUpdate(ids);
-        if (selected.size() != ids.size()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "CODE_PROBLEM_NOT_FOUND");
-        selected.forEach(problem -> problem.setEnabled(enabled));
-    }
-
+    
     @Transactional(readOnly = true)
     public ProblemResponse findById(
             Long id,
             boolean includeSpecialJudgeDetails,
             boolean isAdmin) {
         return problemRepository.findById(id)
-                .filter(problem -> isAdmin || problem.isEnabled())
+                .filter(problem -> isAdmin || problem.getStatus() == ProblemStatus.PUBLISHED)
                 .map(problem -> ProblemResponse.from(
                         problem,
                         testCaseRepository.findSampleByProblemId(problem.getId())
@@ -337,9 +328,6 @@ public class ProblemService {
             problem.setDifficulty(request.difficulty());
         }
         applySpj(problem, request);
-        if (request.enabled() != null) {
-            problem.setEnabled(request.enabled());
-        }
         if (request.tagIds() != null) {
             replaceTags(problem, request.tagIds());
         }

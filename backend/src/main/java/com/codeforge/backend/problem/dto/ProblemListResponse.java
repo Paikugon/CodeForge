@@ -2,6 +2,7 @@ package com.codeforge.backend.problem.dto;
 
 import com.codeforge.backend.problem.model.Problem;
 import com.codeforge.backend.problem.enums.ProblemDifficulty;
+import com.codeforge.backend.problem.enums.ProblemStatus;
 import com.codeforge.backend.submission.dto.ProblemSubmissionStats;
 import com.codeforge.backend.tag.dto.TagResponse;
 
@@ -18,7 +19,7 @@ public record ProblemListResponse(
         Integer timeLimitMs,
         Integer memoryLimitMb,
         ProblemDifficulty difficulty,
-        boolean enabled,
+        ProblemStatus status,
         OffsetDateTime createdAt,
         OffsetDateTime updatedAt,
         List<TagResponse> tags,
@@ -35,10 +36,10 @@ public record ProblemListResponse(
             Integer timeLimitMs,
             Integer memoryLimitMb,
             ProblemDifficulty difficulty,
-            boolean enabled,
+            ProblemStatus status,
             OffsetDateTime createdAt,
             OffsetDateTime updatedAt) {
-        this(id, title, createdById, createdBy, slug, timeLimitMs, memoryLimitMb, difficulty, enabled,
+        this(id, title, createdById, createdBy, slug, timeLimitMs, memoryLimitMb, difficulty, status,
                 createdAt, updatedAt, List.of(), 0, 0, null);
     }
 
@@ -49,10 +50,10 @@ public record ProblemListResponse(
             Integer timeLimitMs,
             Integer memoryLimitMb,
             ProblemDifficulty difficulty,
-            boolean enabled,
+            ProblemStatus status,
             OffsetDateTime createdAt,
             OffsetDateTime updatedAt) {
-        this(id, title, null, null, slug, timeLimitMs, memoryLimitMb, difficulty, enabled,
+        this(id, title, null, null, slug, timeLimitMs, memoryLimitMb, difficulty, status,
                 createdAt, updatedAt, List.of(), 0, 0, null);
     }
 
@@ -63,20 +64,20 @@ public record ProblemListResponse(
             Integer timeLimitMs,
             Integer memoryLimitMb,
             ProblemDifficulty difficulty,
-            boolean enabled,
+            ProblemStatus status,
             OffsetDateTime createdAt,
             OffsetDateTime updatedAt,
             long acceptedSubmissionCount,
             long judgedSubmissionCount,
             BigDecimal acceptanceRate) {
-            this(id, title, null, null, slug, timeLimitMs, memoryLimitMb, difficulty, enabled,
+            this(id, title, null, null, slug, timeLimitMs, memoryLimitMb, difficulty, status,
                 createdAt, updatedAt, List.of(), acceptedSubmissionCount,
                 judgedSubmissionCount, acceptanceRate);
     }
 
     public ProblemListResponse withTags(List<TagResponse> tags) {
         return new ProblemListResponse(
-                id, title, createdById, createdBy, slug, timeLimitMs, memoryLimitMb, difficulty, enabled,
+                id, title, createdById, createdBy, slug, timeLimitMs, memoryLimitMb, difficulty, status,
                 createdAt, updatedAt, tags, acceptedSubmissionCount,
                 judgedSubmissionCount, acceptanceRate);
     }
@@ -87,7 +88,7 @@ public record ProblemListResponse(
         }
 
         return new ProblemListResponse(
-                id, title, createdById, createdBy, slug, timeLimitMs, memoryLimitMb, difficulty, enabled,
+                id, title, createdById, createdBy, slug, timeLimitMs, memoryLimitMb, difficulty, status,
                 createdAt, updatedAt, tags, stats.acceptedSubmissionCount(),
                 stats.judgedSubmissionCount(), stats.acceptanceRate());
     }
@@ -102,7 +103,7 @@ public record ProblemListResponse(
                 problem.getTimeLimitMs(),
                 problem.getMemoryLimitMb(),
                 problem.getDifficulty(),
-                problem.isEnabled(),
+                problem.getStatus(),
                 problem.getCreatedAt(),
                 problem.getUpdatedAt(),
                 problem.getTags().stream().map(TagResponse::from).toList(),

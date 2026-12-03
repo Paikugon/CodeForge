@@ -11,6 +11,7 @@ import org.hibernate.generator.EventType;
 import com.codeforge.backend.problem.enums.ProblemDifficulty;
 import com.codeforge.backend.tag.model.Tag;
 import com.codeforge.backend.user.model.User;
+import com.codeforge.backend.problem.enums.ProblemStatus;
 
 @Entity
 @Table(name = "problems")
@@ -26,6 +27,16 @@ public class Problem {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "created_by")
     private User createdBy;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "reviewed_by")
+    private User reviewedBy;
+
+    @Column(name = "reviewed_at")
+    private OffsetDateTime reviewedAt;
+
+    @Column(name = "review_note", columnDefinition = "TEXT")
+    private String reviewNote;
 
     @Column(nullable = false, unique = true)
     private String slug;
@@ -57,8 +68,9 @@ public class Problem {
     @Column(name = "spj_source", columnDefinition = "TEXT")
     private String spjSource;
 
-    @Column(name = "enabled", nullable = false)
-    private boolean enabled = true;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false, length = 30)
+    private ProblemStatus status = ProblemStatus.DRAFT;
 
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(name = "problem_tags", joinColumns = @JoinColumn(name = "problem_id"), inverseJoinColumns = @JoinColumn(name = "tag_id"))
@@ -188,14 +200,6 @@ public class Problem {
         this.spjSource = spjSource;
     }
 
-    public boolean isEnabled() {
-        return enabled;
-    }
-
-    public void setEnabled(boolean enabled) {
-        this.enabled = enabled;
-    }
-
     public Set<Tag> getTags() {
         return tags;
     }
@@ -230,5 +234,37 @@ public class Problem {
 
     public void setActiveSpjSource(String activeSpjSource) {
         this.activeSpjSource = activeSpjSource;
+    }
+
+    public ProblemStatus getStatus() {
+        return status;
+    }
+
+    public void setStatus(ProblemStatus status) {
+        this.status = status;
+    }
+
+    public User getReviewedBy() {
+        return reviewedBy;
+    }
+
+    public void setReviewedBy(User reviewedBy) {
+        this.reviewedBy = reviewedBy;
+    }
+
+    public OffsetDateTime getReviewedAt() {
+        return reviewedAt;
+    }
+
+    public void setReviewedAt(OffsetDateTime reviewedAt) {
+        this.reviewedAt = reviewedAt;
+    }
+
+    public String getReviewNote() {
+        return reviewNote;
+    }
+
+    public void setReviewNote(String reviewNote) {
+        this.reviewNote = reviewNote;
     }
 }

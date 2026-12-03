@@ -3,6 +3,8 @@ package com.codeforge.backend.problem.repository;
 import com.codeforge.backend.problem.model.Problem;
 import com.codeforge.backend.problem.dto.ProblemListResponse;
 import com.codeforge.backend.problem.enums.ProblemDifficulty;
+import com.codeforge.backend.problem.enums.ProblemStatus;
+
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import jakarta.persistence.LockModeType;
@@ -41,17 +43,17 @@ public interface ProblemRepository extends JpaRepository<Problem, Long> {
     @Query("""
             select new com.codeforge.backend.problem.dto.ProblemListResponse(
                 p.id, p.title, creator.id, creator.username, p.slug, p.timeLimitMs, p.memoryLimitMb,
-                p.difficulty, p.enabled, p.createdAt, p.updatedAt)
+                p.difficulty, p.status, p.createdAt, p.updatedAt)
             from Problem p
             left join p.createdBy creator
-            where (:enabled is null or p.enabled = :enabled)
+            where (:status is null or p.status = :status)
               and (:difficulty is null or p.difficulty = :difficulty)
               and (:tagIds is null or (
                   select count(distinct tag.id) from p.tags tag where tag.id in :tagIds
               ) = :tagCount)
             """)
     Page<ProblemListResponse> findAllSummaries(
-            @Param("enabled") Boolean enabled,
+            @Param("status") ProblemStatus status,
             @Param("difficulty") ProblemDifficulty difficulty,
             @Param("tagIds") Collection<Long> tagIds,
             @Param("tagCount") long tagCount,
@@ -60,14 +62,14 @@ public interface ProblemRepository extends JpaRepository<Problem, Long> {
     @Query(value = """
             select distinct new com.codeforge.backend.problem.dto.ProblemListResponse(
                 p.id, p.title, creator.id, creator.username, p.slug, p.timeLimitMs, p.memoryLimitMb,
-                p.difficulty, p.enabled, p.createdAt, p.updatedAt)
+                p.difficulty, p.status, p.createdAt, p.updatedAt)
             from Problem p
             left join p.createdBy creator
             join com.codeforge.backend.submission.model.Submission s
                 on s.problemId = p.id
             where s.userId = :userId
               and s.verdict = com.codeforge.backend.submission.enums.SubmissionVerdict.AC
-              and (:enabled is null or p.enabled = :enabled)
+              and (:status is null or p.status = :status)
               and (:difficulty is null or p.difficulty = :difficulty)
               and (:tagIds is null or (
                   select count(distinct tag.id) from p.tags tag where tag.id in :tagIds
@@ -79,7 +81,7 @@ public interface ProblemRepository extends JpaRepository<Problem, Long> {
                 on s.problemId = p.id
             where s.userId = :userId
               and s.verdict = com.codeforge.backend.submission.enums.SubmissionVerdict.AC
-              and (:enabled is null or p.enabled = :enabled)
+              and (:status is null or p.status = :status)
               and (:difficulty is null or p.difficulty = :difficulty)
               and (:tagIds is null or (
                   select count(distinct tag.id) from p.tags tag where tag.id in :tagIds
@@ -87,7 +89,7 @@ public interface ProblemRepository extends JpaRepository<Problem, Long> {
             """)
     Page<ProblemListResponse> findSolvedByUserId(
             @Param("userId") Long userId,
-            @Param("enabled") Boolean enabled,
+            @Param("status") ProblemStatus status,
             @Param("difficulty") ProblemDifficulty difficulty,
             @Param("tagIds") Collection<Long> tagIds,
             @Param("tagCount") long tagCount,
@@ -96,7 +98,7 @@ public interface ProblemRepository extends JpaRepository<Problem, Long> {
     @Query(value = """
             select new com.codeforge.backend.problem.dto.ProblemListResponse(
                 p.id, p.title, creator.id, creator.username, p.slug, p.timeLimitMs, p.memoryLimitMb,
-                p.difficulty, p.enabled, p.createdAt, p.updatedAt)
+                p.difficulty, p.status, p.createdAt, p.updatedAt)
             from Problem p
             left join p.createdBy creator
             where exists (
@@ -113,7 +115,7 @@ public interface ProblemRepository extends JpaRepository<Problem, Long> {
                   and s.userId = :userId
                   and s.verdict = com.codeforge.backend.submission.enums.SubmissionVerdict.AC
             )
-            and (:enabled is null or p.enabled = :enabled)
+            and (:status is null or p.status = :status)
             and (:difficulty is null or p.difficulty = :difficulty)
             and (:tagIds is null or (
                 select count(distinct tag.id) from p.tags tag where tag.id in :tagIds
@@ -135,7 +137,7 @@ public interface ProblemRepository extends JpaRepository<Problem, Long> {
                   and s.userId = :userId
                   and s.verdict = com.codeforge.backend.submission.enums.SubmissionVerdict.AC
             )
-            and (:enabled is null or p.enabled = :enabled)
+            and (:status is null or p.status = :status)
             and (:difficulty is null or p.difficulty = :difficulty)
             and (:tagIds is null or (
                 select count(distinct tag.id) from p.tags tag where tag.id in :tagIds
@@ -143,7 +145,7 @@ public interface ProblemRepository extends JpaRepository<Problem, Long> {
             """)
     Page<ProblemListResponse> findUnsolvedByUserId(
             @Param("userId") Long userId,
-            @Param("enabled") Boolean enabled,
+            @Param("status") ProblemStatus status,
             @Param("difficulty") ProblemDifficulty difficulty,
             @Param("tagIds") Collection<Long> tagIds,
             @Param("tagCount") long tagCount,

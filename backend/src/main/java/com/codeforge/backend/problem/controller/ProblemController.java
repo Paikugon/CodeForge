@@ -4,9 +4,9 @@ import com.codeforge.backend.common.pagination.PaginationValidator;
 import com.codeforge.backend.problem.dto.ProblemRequest;
 import com.codeforge.backend.problem.dto.ProblemListResponse;
 import com.codeforge.backend.problem.dto.ProblemResponse;
-import com.codeforge.backend.problem.dto.ProblemBatchVisibilityRequest;
 import com.codeforge.backend.problem.dto.RunCodeRequest;
 import com.codeforge.backend.problem.dto.RunCodeResponse;
+import com.codeforge.backend.problem.enums.ProblemStatus;
 import com.codeforge.backend.problem.service.ProblemService;
 import com.codeforge.backend.problem.service.RunCodeService;
 
@@ -150,13 +150,6 @@ public class ProblemController {
     @GetMapping("/{id}/authoring")
     @PreAuthorize("hasAnyRole('ADMIN', 'PROBLEM_MANAGER')")
     public ProblemResponse authoring(@PathVariable Long id) { return problemService.authoring(id); }
-
-    @PatchMapping("/batch-visibility")
-    @PreAuthorize("hasAnyRole('ADMIN', 'PROBLEM_MANAGER')")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void visibilityBatch(@Valid @RequestBody ProblemBatchVisibilityRequest request) {
-        problemService.updateVisibilityBatch(request.ids(), request.enabled());
-    }
 
     @PostMapping("/{id}/run")
     public ResponseEntity<RunCodeResponse> run(
