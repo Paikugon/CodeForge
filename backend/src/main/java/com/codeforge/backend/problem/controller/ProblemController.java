@@ -49,7 +49,7 @@ public class ProblemController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAnyRole('ADMIN', 'PROBLEM_MANAGER')")
+    @PreAuthorize("isAuthenticated()") // any authenticated user can create a DRAFT problem
     public ProblemResponse create(
             @Valid @RequestBody ProblemRequest request,
             @AuthenticationPrincipal Jwt jwt) {
@@ -65,16 +65,22 @@ public class ProblemController {
 
     @PutMapping("/{id}")
     @ResponseStatus(HttpStatus.OK)
-    @PreAuthorize("hasAnyRole('ADMIN', 'PROBLEM_MANAGER')")
-    public ProblemResponse edit(@PathVariable Long id, @Valid @RequestBody ProblemRequest request) {
-        return problemService.edit(id, request);
+    @PreAuthorize("isAuthenticated()")
+    public ProblemResponse edit(
+            Authentication authentication,
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable Long id,
+            @Valid @RequestBody ProblemRequest request) {
+        Long userId = Long.parseLong(jwt.getSubject());
+        boolean canManageProblems = canManageProblems(authentication);
+        return problemService.edit(id, request, userId, canManageProblems);
     }
 
     @GetMapping
     public Page<ProblemListResponse> findAll(
             @RequestParam(required = false) String page,
             @RequestParam(required = false) String size,
-            @RequestParam(required = false) Boolean enabled,
+            @RequestParam(required = false) ProblemStatus status,
             @RequestParam(required = false) List<Long> tagIds,
             @RequestParam(required = false) ProblemDifficulty difficulty,
             Authentication authentication,
@@ -82,7 +88,7 @@ public class ProblemController {
 
         PaginationValidator.validate(page, size, 100);
 
-        return problemService.findAll(pageable, enabled, difficulty, tagIds, canManageProblems(authentication));
+        return problemService.findAll(pageable, status, difficulty, tagIds, canManageProblems(authentication));
     }
 
     @GetMapping("/{id}")
@@ -128,8 +134,7 @@ public class ProblemController {
             @RequestParam(required = false) String size,
             @RequestParam(required = false) List<Long> tagIds,
             @RequestParam(required = false) ProblemDifficulty difficulty,
-            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable
-    ) {
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
         PaginationValidator.validate(page, size, 100);
         return problemService.findSolvedByUserId(userId, pageable, difficulty, tagIds, false);
     }
@@ -141,15 +146,16 @@ public class ProblemController {
             @RequestParam(required = false) String size,
             @RequestParam(required = false) List<Long> tagIds,
             @RequestParam(required = false) ProblemDifficulty difficulty,
-            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable
-    ) {
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
         PaginationValidator.validate(page, size, 100);
         return problemService.findUnsolvedByUserId(userId, pageable, difficulty, tagIds, false);
     }
-    
+
     @GetMapping("/{id}/authoring")
     @PreAuthorize("hasAnyRole('ADMIN', 'PROBLEM_MANAGER')")
-    public ProblemResponse authoring(@PathVariable Long id) { return problemService.authoring(id); }
+    public ProblemResponse authoring(@PathVariable Long id) {
+        return problemService.authoring(id);
+    }
 
     @PostMapping("/{id}/run")
     public ResponseEntity<RunCodeResponse> run(
@@ -166,5 +172,13 @@ public class ProblemController {
                 && authentication.getAuthorities().stream()
                         .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority())
                                 || "ROLE_PROBLEM_MANAGER".equals(authority.getAuthority()));
+    }
+
+    @PostMapping("/{id}/submit-review")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void submitForReview(
+            @PathVariable Long id,
+            @AuthenticationPrincipal Jwt jwt) {
+        problemService.submitForReview(id, Long.parseLong(jwt.getSubject()));
     }
 }

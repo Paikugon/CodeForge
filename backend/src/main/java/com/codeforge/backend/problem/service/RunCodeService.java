@@ -4,6 +4,7 @@ import com.codeforge.backend.judge.dto.RunCodeResult;
 import com.codeforge.backend.judge.service.JudgeService;
 import com.codeforge.backend.problem.dto.RunCodeRequest;
 import com.codeforge.backend.problem.dto.RunCodeResponse;
+import com.codeforge.backend.problem.enums.ProblemStatus;
 import com.codeforge.backend.problem.model.Problem;
 import com.codeforge.backend.problem.repository.ProblemRepository;
 
@@ -33,7 +34,7 @@ public class RunCodeService {
 
     public RunCodeResponse run(Long problemId, RunCodeRequest request, boolean isAdmin) {
         Problem problem = problemRepository.findById(problemId)
-                .filter(problemEntity -> isAdmin || problemEntity.isEnabled())
+                .filter(problemEntity -> isAdmin || problemEntity.getStatus() == ProblemStatus.PUBLISHED)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, PROBLEM_NOT_FOUND));
 

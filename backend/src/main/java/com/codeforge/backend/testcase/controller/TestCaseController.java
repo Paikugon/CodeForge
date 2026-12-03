@@ -33,7 +33,6 @@ import static com.codeforge.backend.common.error.ErrorCode.TEST_CASE_SYNC_FAILED
 
 @RestController
 @RequestMapping("/api/problems/{problemId}/test-cases")
-@PreAuthorize("hasAnyRole('ADMIN', 'PROBLEM_MANAGER')")
 public class TestCaseController {
 
     private final TestCaseService testCaseService;
@@ -48,6 +47,7 @@ public class TestCaseController {
     }
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'PROBLEM_MANAGER') or @problemAccess.canEditDraft(#p0, authentication)")
     public ResponseEntity<TestCaseResponse> create(
             @PathVariable Long problemId,
             @Valid @RequestBody TestCaseRequest request) {
@@ -58,6 +58,7 @@ public class TestCaseController {
     }
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'PROBLEM_MANAGER') or @problemAccess.canEditDraft(#p0, authentication)")
     public Page<TestCaseResponse> findAll(
             @PathVariable Long problemId,
             @RequestParam(required = false) String page,
@@ -70,6 +71,7 @@ public class TestCaseController {
     }
 
     @PostMapping("/batch")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PROBLEM_MANAGER') or @problemAccess.canEditDraft(#p0, authentication)")
     @ResponseStatus(HttpStatus.CREATED)
     public List<TestCaseResponse> createBatch(
             @PathVariable Long problemId,
@@ -78,6 +80,7 @@ public class TestCaseController {
     }
 
     @PutMapping("/{testCaseId}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PROBLEM_MANAGER') or @problemAccess.canEditDraft(#p0, authentication)")
     public TestCaseResponse update(
             @PathVariable Long problemId,
             @PathVariable Long testCaseId,
@@ -87,6 +90,7 @@ public class TestCaseController {
     }
 
     @DeleteMapping("/{testCaseId}")
+    @PreAuthorize ("hasAnyRole('ADMIN', 'PROBLEM_MANAGER') or @problemAccess.canEditDraft(#p0, authentication)")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(
             @PathVariable Long problemId,
@@ -96,46 +100,58 @@ public class TestCaseController {
     }
 
     @GetMapping("/status")
-    public TestCaseService.Status status(@PathVariable Long problemId) { return testCaseService.status(problemId); }
+    @PreAuthorize ("hasAnyRole('ADMIN', 'PROBLEM_MANAGER') or @problemAccess.canEditDraft(#p0, authentication)")
+    public TestCaseService.Status status(@PathVariable Long problemId) {
+        return testCaseService.status(problemId);
+    }
 
     @GetMapping("/summaries")
+    @PreAuthorize ("hasAnyRole('ADMIN', 'PROBLEM_MANAGER') or @problemAccess.canEditDraft(#p0, authentication)")
     public Page<TestCaseSummary> summaries(@PathVariable Long problemId,
             @RequestParam(required = false) String page, @RequestParam(required = false) String size,
-            @PageableDefault(size = 20, sort = {"orderIndex", "id"}) Pageable pageable) {
+            @PageableDefault(size = 20, sort = { "orderIndex", "id" }) Pageable pageable) {
         PaginationValidator.validate(page, size, 100);
         return testCaseService.summaries(problemId, pageable);
     }
 
     @GetMapping("/{testCaseId}")
+    @PreAuthorize ("hasAnyRole('ADMIN', 'PROBLEM_MANAGER') or @problemAccess.canEditDraft(#p0, authentication)")
     public TestCaseResponse getOne(@PathVariable Long problemId, @PathVariable Long testCaseId) {
         return testCaseService.getOne(problemId, testCaseId);
     }
 
     @PatchMapping("/batch")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PROBLEM_MANAGER') or @problemAccess.canEditDraft(#p0, authentication)")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void updateBatch(@PathVariable Long problemId, @Valid @RequestBody TestCaseBatchUpdateRequest request) {
         testCaseService.updateSampleBatch(problemId, request.ids(), request.isSample());
     }
 
     @PostMapping("/batch-delete")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PROBLEM_MANAGER') or @problemAccess.canEditDraft(#p0, authentication)")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteBatch(@PathVariable Long problemId, @Valid @RequestBody TestCaseSelectionRequest request) {
         testCaseService.deleteBatch(problemId, request.ids());
     }
 
     @PostMapping(value = "/import/preview", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public TestCaseImportService.Preview preview(@PathVariable Long problemId, @RequestPart("files") List<MultipartFile> files) {
+    @PreAuthorize("hasAnyRole('ADMIN', 'PROBLEM_MANAGER') or @problemAccess.canEditDraft(#p0, authentication)")
+    public TestCaseImportService.Preview preview(@PathVariable Long problemId,
+            @RequestPart("files") List<MultipartFile> files) {
         return importService.preview(problemId, files);
     }
 
     @PostMapping(value = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAnyRole('ADMIN', 'PROBLEM_MANAGER') or @problemAccess.canEditDraft(#p0, authentication)")
     @ResponseStatus(HttpStatus.CREATED)
     public TestCaseImportService.Imported importFiles(@PathVariable Long problemId,
-            @RequestPart("files") List<MultipartFile> files, @Valid @RequestPart("manifest") TestCaseImportRequest manifest) {
+            @RequestPart("files") List<MultipartFile> files,
+            @Valid @RequestPart("manifest") TestCaseImportRequest manifest) {
         return importService.importFiles(problemId, files, manifest);
     }
 
     @PostMapping("/sync")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PROBLEM_MANAGER')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void sync(@PathVariable Long problemId) {
         try {

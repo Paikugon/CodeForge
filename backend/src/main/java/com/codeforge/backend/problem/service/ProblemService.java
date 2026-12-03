@@ -216,7 +216,7 @@ public class ProblemService {
         Problem problem = problemRepository.findById(id).orElseThrow(() -> new ProblemNotFoundException(id));
         return ProblemResponse.from(problem, List.of(), true);
     }
-    
+
     @Transactional(readOnly = true)
     public ProblemResponse findById(
             Long id,
@@ -298,13 +298,15 @@ public class ProblemService {
     }
 
     @Transactional
-    public ProblemResponse edit(Long id, ProblemRequest request) {
+    public ProblemResponse edit(Long id, ProblemRequest request, Long userId, boolean canManageProblems) {
         if (request.testCases() != null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     com.codeforge.backend.common.error.ErrorCode.TEST_CASES_CREATE_ONLY);
         }
         Problem problem = problemRepository.findByIdForTestCaseUpdate(id)
                 .orElseThrow(() -> new ProblemNotFoundException(id));
+        requireCanEdit(problem, userId, canManageProblems);
+
         if (request.slug() != null && !request.slug().equals(problem.getSlug())) {
             if (problemRepository.existsBySlug(request.slug())) {
                 throw new ProblemAlreadyExistsException(request.slug());
@@ -327,7 +329,9 @@ public class ProblemService {
         if (request.difficulty() != null && !request.difficulty().equals(problem.getDifficulty())) {
             problem.setDifficulty(request.difficulty());
         }
-        applySpj(problem, request);
+        if (request.spjEnabled() != null || request.spjSource() != null) {
+            applySpj(problem, request);
+        }
         if (request.tagIds() != null) {
             replaceTags(problem, request.tagIds());
         }
@@ -349,14 +353,24 @@ public class ProblemService {
         }
     }
 
-    private void applySpj(
-            Problem problem,
-            ProblemRequest request) {
+    private void applySpj(Problem problem, ProblemRequest request) {
+        boolean enabled = request.spjEnabled() != null
+                ? request.spjEnabled()
+                : problem.isSpjEnabled();
 
-        boolean enabled = Boolean.TRUE.equals(request.spjEnabled());
+        String source = request.spjSource() != null
+                ? request.spjSource()
+                : problem.getSpjSource();
+
+        if (!enabled) {
+            source = null;
+        } else if (source == null || source.isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "CODE_SPJ_SOURCE_REQUIRED");
+        }
 
         problem.setSpjEnabled(enabled);
-        problem.setSpjSource(enabled ? request.spjSource() : null);
+        problem.setSpjSource(source);
     }
 
     private void replaceTags(Problem problem, Set<Long> tagIds) {
@@ -367,5 +381,48 @@ public class ProblemService {
         }
         problem.getTags().clear();
         problem.getTags().addAll(tags);
+    }
+
+    @Transactional
+    public void submitForReview(Long id, Long creatorId) {
+        Problem problem = problemRepository.findByIdForTestCaseUpdate(id)
+                .orElseThrow(() -> new ProblemNotFoundException(id));
+
+        if (problem.getCreatedBy() == null
+                || !creatorId.equals(problem.getCreatedBy().getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "CODE_FORBIDDEN");
+        }
+
+        if (problem.getStatus() != ProblemStatus.DRAFT
+                && problem.getStatus() != ProblemStatus.REJECTED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "CODE_INVALID_PROBLEM_STATUS");
+        }
+
+        if (testCaseRepository.countByProblemId(id) == 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "CODE_TEST_CASES_REQUIRED");
+        }
+
+        problem.setStatus(ProblemStatus.PENDING_REVIEW);
+        problem.setReviewedBy(null);
+        problem.setReviewedAt(null);
+        problem.setReviewNote(null);
+    }
+
+    // helper method to check if the user can edit the problem. Throws a
+    // ResponseStatusException if not allowed.
+    private void requireCanEdit(Problem problem, Long userId, boolean canManageProblems) {
+        if (canManageProblems) {
+            return;
+        }
+
+        boolean isOwner = problem.getCreatedBy() != null
+                && userId != null
+                && userId.equals(problem.getCreatedBy().getId());
+        boolean isEditable = problem.getStatus() == ProblemStatus.DRAFT
+                || problem.getStatus() == ProblemStatus.REJECTED;
+
+        if (!isOwner || !isEditable) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "CODE_FORBIDDEN");
+        }
     }
 }

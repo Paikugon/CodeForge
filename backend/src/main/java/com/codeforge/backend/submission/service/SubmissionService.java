@@ -1,5 +1,6 @@
 package com.codeforge.backend.submission.service;
 
+import com.codeforge.backend.problem.enums.ProblemStatus;
 import com.codeforge.backend.problem.model.Problem;
 import com.codeforge.backend.problem.repository.ProblemRepository;
 import com.codeforge.backend.submission.dto.SubmissionRequest;
@@ -50,7 +51,7 @@ public class SubmissionService {
 
     public SubmissionResponse create(SubmissionRequest request, long userId, boolean isAdmin) {
         Problem problem = problemRepository.findById(request.problemId())
-                .filter(p -> isAdmin || p.isEnabled())
+                .filter(p -> isAdmin || p.getStatus() == ProblemStatus.PUBLISHED)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         PROBLEM_NOT_FOUND));
