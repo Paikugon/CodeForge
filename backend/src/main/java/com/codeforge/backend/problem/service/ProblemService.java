@@ -19,6 +19,7 @@ import com.codeforge.backend.testcase.service.TestCaseSyncService;
 import com.codeforge.backend.tag.model.Tag;
 import com.codeforge.backend.tag.repository.TagRepository;
 import com.codeforge.backend.tag.dto.TagResponse;
+import com.codeforge.backend.user.enums.UserRole;
 import com.codeforge.backend.user.model.User;
 import com.codeforge.backend.user.repository.UserRepository;
 
@@ -43,8 +44,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import static com.codeforge.backend.common.error.ErrorCode.PROBLEM_SELF_REVIEW_FORBIDDEN;
 import static com.codeforge.backend.common.error.ErrorCode.TAG_NOT_FOUND;
 import static com.codeforge.backend.common.error.ErrorCode.TEST_CASE_SYNC_FAILED;
+import static com.codeforge.backend.common.error.ErrorCode.USER_NOT_FOUND;
 
 @Service
 public class ProblemService {
@@ -441,15 +444,18 @@ public class ProblemService {
         Problem problem = problemRepository.findByIdForTestCaseUpdate(id)
                 .orElseThrow(() -> new ProblemNotFoundException(id));
 
-        requirePendingReview(problem);
+        User reviewer = requireReviewPermission(problem, reviewerId);
+        boolean adminPublishingOwnDraft = reviewer.getRole() == UserRole.ADMIN
+                && problem.getStatus() == ProblemStatus.DRAFT
+                && ProblemAccessService.isOwner(problem, reviewerId);
+        if (!adminPublishingOwnDraft) {
+            requirePendingReview(problem);
+        }
 
         if (testCaseRepository.countByProblemId(id) == 0) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST, "CODE_TEST_CASES_REQUIRED");
         }
-
-        User reviewer = userRepository.findById(reviewerId)
-                .orElseThrow(() -> new ProblemNotFoundException(reviewerId));
 
         try {
             testCaseSyncService.syncProblem(id);
@@ -468,15 +474,22 @@ public class ProblemService {
         Problem problem = problemRepository.findByIdForTestCaseUpdate(id)
                 .orElseThrow(() -> new ProblemNotFoundException(id));
 
+        User reviewer = requireReviewPermission(problem, reviewerId);
         requirePendingReview(problem);
-
-        User reviewer = userRepository.findById(reviewerId)
-                .orElseThrow(() -> new ProblemNotFoundException(reviewerId));
 
         problem.setStatus(ProblemStatus.REJECTED);
         problem.setReviewedBy(reviewer);
         problem.setReviewedAt(OffsetDateTime.now(ZoneOffset.UTC));
         problem.setReviewNote(reviewNote.strip());
+    }
+
+    private User requireReviewPermission(Problem problem, Long reviewerId) {
+        User reviewer = userRepository.findById(reviewerId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, USER_NOT_FOUND));
+        if (reviewer.getRole() != UserRole.ADMIN && ProblemAccessService.isOwner(problem, reviewerId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, PROBLEM_SELF_REVIEW_FORBIDDEN);
+        }
+        return reviewer;
     }
 
     private void requirePendingReview(Problem problem) {

@@ -6,6 +6,7 @@ public final class ErrorCode {
     public static final String ACCOUNT_DISABLED = "CODE_ACCOUNT_DISABLED";
     public static final String AUTHENTICATION_REQUIRED = "CODE_AUTHENTICATION_REQUIRED";
     public static final String FORBIDDEN = "CODE_FORBIDDEN";
+    public static final String PROBLEM_SELF_REVIEW_FORBIDDEN = "CODE_PROBLEM_SELF_REVIEW_FORBIDDEN";
     public static final String CURRENT_PASSWORD_INCORRECT = "CODE_CURRENT_PASSWORD_INCORRECT";
     public static final String EMAIL_ALREADY_EXISTS = "CODE_EMAIL_ALREADY_EXISTS";
     public static final String INVALID_EMAIL_OR_PASSWORD = "CODE_INVALID_EMAIL_OR_PASSWORD";
