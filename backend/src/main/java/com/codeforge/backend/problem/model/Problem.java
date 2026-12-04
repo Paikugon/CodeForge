@@ -1,6 +1,7 @@
 package com.codeforge.backend.problem.model;
 
 import jakarta.persistence.*;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.LinkedHashSet;
 import java.util.Objects;
@@ -12,6 +13,7 @@ import com.codeforge.backend.problem.enums.ProblemDifficulty;
 import com.codeforge.backend.tag.model.Tag;
 import com.codeforge.backend.user.model.User;
 import com.codeforge.backend.problem.enums.ProblemStatus;
+import com.codeforge.backend.problem.enums.SyncStatus;
 
 @Entity
 @Table(name = "problems")
@@ -76,8 +78,12 @@ public class Problem {
     @JoinTable(name = "problem_tags", joinColumns = @JoinColumn(name = "problem_id"), inverseJoinColumns = @JoinColumn(name = "tag_id"))
     private Set<Tag> tags = new LinkedHashSet<>();
 
-    @Column(name = "test_cases_synced", nullable = false)
-    private boolean testCasesSynced = false;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "sync_status", nullable = false, length = 16)
+    private SyncStatus syncStatus = SyncStatus.PENDING;
+
+    @Column(name = "last_sync_at")
+    private Instant lastSyncAt;
 
     @Column(name = "active_test_case_directory_id")
     private String activeTestCaseDirectoryId;
@@ -213,11 +219,24 @@ public class Problem {
     }
 
     public boolean isTestCasesSynced() {
-        return testCasesSynced;
+        return syncStatus == SyncStatus.SYNCED;
     }
 
-    public void setTestCasesSynced(boolean testCasesSynced) {
-        this.testCasesSynced = testCasesSynced;
+    public SyncStatus getSyncStatus() {
+        return syncStatus;
+    }
+
+    public void markTestCasesPending() {
+        syncStatus = SyncStatus.PENDING;
+    }
+
+    public Instant getLastSyncAt() {
+        return lastSyncAt;
+    }
+
+    public void finishTestCaseSync(SyncStatus status, Instant finishedAt) {
+        syncStatus = status;
+        lastSyncAt = finishedAt;
     }
 
     public String getActiveTestCaseDirectoryId() {

@@ -1,5 +1,7 @@
 package com.codeforge.backend.testcase.service;
 
+import com.codeforge.backend.problem.enums.ProblemStatus;
+import com.codeforge.backend.problem.enums.SyncStatus;
 import com.codeforge.backend.problem.model.Problem;
 import com.codeforge.backend.problem.service.ProblemAccessService;
 import com.codeforge.backend.problem.repository.ProblemRepository;
@@ -22,6 +24,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.HashSet;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import com.codeforge.backend.testcase.dto.TestCaseLimits;
 import com.codeforge.backend.testcase.dto.TestCaseSummary;
 
@@ -60,7 +63,7 @@ public class TestCaseService {
 
     private List<TestCaseResponse> insertBatch(Problem problem, List<TestCaseRequest> requests) {
         validateBatchContent(requests);
-        problem.setTestCasesSynced(false);
+        problem.markTestCasesPending();
         Long problemId = problem.getId();
         Integer largestExistingIndex = testCaseRepository.findMaxOrderIndexByProblemId(problemId);
         long nextIndex = largestExistingIndex == null ? 0 : (long) largestExistingIndex + 1;
@@ -108,7 +111,7 @@ public class TestCaseService {
             Authentication authentication) {
 
         validateBatchContent(List.of(request));
-        lockProblemForTestCaseChange(problemId, authentication, false).setTestCasesSynced(false);
+        lockProblemForTestCaseChange(problemId, authentication, false).markTestCasesPending();
 
         TestCase testCase = testCaseRepository
                 .findByIdAndProblemId(testCaseId, problemId)
@@ -130,14 +133,12 @@ public class TestCaseService {
 
     @Transactional
     public void delete(Long problemId, Long testCaseId, Authentication authentication) {
-        lockProblemForTestCaseChange(problemId, authentication, false).setTestCasesSynced(false);
+        Problem problem = lockProblemForTestCaseChange(problemId, authentication, false);
+        TestCase testCase = testCaseRepository.findByIdAndProblemId(testCaseId, problemId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, TEST_CASE_NOT_FOUND));
 
-        TestCase testCase = testCaseRepository
-                .findByIdAndProblemId(testCaseId, problemId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        TEST_CASE_NOT_FOUND));
-
+        requireRemainingTestCases(problem, 1);
+        problem.markTestCasesPending();
         testCaseRepository.delete(testCase);
         testCaseRepository.flush();
         eventPublisher.publishEvent(new TestCasesChangedEvent(problemId));
@@ -151,13 +152,14 @@ public class TestCaseService {
         }
     }
 
-    public record Status(boolean synced, long totalTestCases) {}
+    public record Status(boolean synced, long totalTestCases, SyncStatus syncStatus, Instant lastSyncAt) {}
 
     @Transactional(readOnly = true)
     public Status status(Long problemId) {
         Problem problem = problemRepository.findById(problemId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, PROBLEM_NOT_FOUND));
-        return new Status(problem.isTestCasesSynced(), testCaseRepository.countByProblemId(problemId));
+        return new Status(problem.isTestCasesSynced(), testCaseRepository.countByProblemId(problemId),
+                problem.getSyncStatus(), problem.getLastSyncAt());
     }
 
     @Transactional(readOnly = true)
@@ -174,7 +176,7 @@ public class TestCaseService {
 
     @Transactional
     public void updateSampleBatch(Long problemId, List<Long> ids, boolean sample, Authentication authentication) {
-        lockProblemForTestCaseChange(problemId, authentication, false).setTestCasesSynced(false);
+        lockProblemForTestCaseChange(problemId, authentication, false).markTestCasesPending();
         validateSelection(problemId, ids);
         testCaseRepository.updateSampleBatch(problemId, ids, sample, java.time.OffsetDateTime.now());
         eventPublisher.publishEvent(new TestCasesChangedEvent(problemId));
@@ -182,10 +184,19 @@ public class TestCaseService {
 
     @Transactional
     public void deleteBatch(Long problemId, List<Long> ids, Authentication authentication) {
-        lockProblemForTestCaseChange(problemId, authentication, false).setTestCasesSynced(false);
+        Problem problem = lockProblemForTestCaseChange(problemId, authentication, false);
         validateSelection(problemId, ids);
+        requireRemainingTestCases(problem, ids.size());
+        problem.markTestCasesPending();
         testCaseRepository.deleteSelected(problemId, ids);
         eventPublisher.publishEvent(new TestCasesChangedEvent(problemId));
+    }
+
+    private void requireRemainingTestCases(Problem problem, int deleting) {
+        if (problem.getStatus() == ProblemStatus.PUBLISHED
+                && testCaseRepository.countByProblemId(problem.getId()) <= deleting) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, PUBLISHED_PROBLEM_REQUIRES_TEST_CASE);
+        }
     }
 
     private void validateSelection(Long problemId, List<Long> ids) {
@@ -223,9 +234,7 @@ public class TestCaseService {
                         HttpStatus.NOT_FOUND,
                         PROBLEM_NOT_FOUND));
 
-        boolean canManageProblems = authentication != null && authentication.getAuthorities().stream()
-                .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority())
-                        || "ROLE_PROBLEM_MANAGER".equals(authority.getAuthority()));
+        boolean canManageProblems = ProblemAccessService.canManageProblems(authentication);
         boolean ownerCanChange = addingTestCases
                 ? ProblemAccessService.canAddOwnedTestCases(problem, authentication)
                 : ProblemAccessService.canEditOwnedDraft(problem, authentication);

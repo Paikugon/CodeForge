@@ -350,7 +350,7 @@ public class ProblemService {
         }
 
         try {
-            problem.setTestCasesSynced(false);
+            problem.markTestCasesPending();
             // publish event to sync test cases after commit. The listener will handle the syncing of the test case directory.
             eventPublisher.publishEvent(
                     new TestCasesChangedEvent(problem.getId()));

@@ -104,7 +104,7 @@ public class TestCaseController {
     }
 
     @GetMapping("/status")
-    @PreAuthorize ("hasAnyRole('ADMIN', 'PROBLEM_MANAGER') or @problemAccess.canEditDraft(#p0, authentication)")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PROBLEM_MANAGER') or @problemAccess.canReadSyncStatus(#p0, authentication)")
     public TestCaseService.Status status(@PathVariable Long problemId) {
         return testCaseService.status(problemId);
     }
@@ -157,11 +157,11 @@ public class TestCaseController {
     }
 
     @PostMapping("/sync")
-    @PreAuthorize("hasAnyRole('ADMIN', 'PROBLEM_MANAGER')")
+    @PreAuthorize("isAuthenticated()")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void sync(@PathVariable Long problemId) {
+    public void sync(@PathVariable Long problemId, Authentication authentication) {
         try {
-            syncService.syncProblem(problemId);
+            syncService.retrySync(problemId, authentication);
         } catch (IOException exception) {
             throw new ResponseStatusException(
                     HttpStatus.SERVICE_UNAVAILABLE,

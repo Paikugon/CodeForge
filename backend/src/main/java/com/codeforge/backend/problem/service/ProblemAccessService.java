@@ -31,6 +31,19 @@ public class ProblemAccessService {
                 .orElse(false);
     }
 
+    @Transactional(readOnly = true)
+    public boolean canReadSyncStatus(Long problemId, Authentication authentication) {
+        return problemRepository.findById(problemId)
+                .map(problem -> isOwner(problem, authentication))
+                .orElse(false);
+    }
+
+    public static boolean canManageProblems(Authentication authentication) {
+        return authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority())
+                        || "ROLE_PROBLEM_MANAGER".equals(authority.getAuthority()));
+    }
+
     public static boolean canEditOwnedDraft(Problem problem, Authentication authentication) {
         return isOwner(problem, authentication)
                 && (problem.getStatus() == ProblemStatus.DRAFT || problem.getStatus() == ProblemStatus.REJECTED);
@@ -41,7 +54,7 @@ public class ProblemAccessService {
                 || (problem.getStatus() == ProblemStatus.PUBLISHED && isOwner(problem, authentication));
     }
 
-    private static boolean isOwner(Problem problem, Authentication authentication) {
+    public static boolean isOwner(Problem problem, Authentication authentication) {
         if (authentication == null
                 || !(authentication.getPrincipal() instanceof Jwt jwt)) {
             return false;

@@ -32,6 +32,9 @@ public final class ErrorCode {
     public static final String TEST_CASE_NOT_FOUND = "CODE_TEST_CASE_NOT_FOUND";
     public static final String TEST_CASES_CREATE_ONLY = "CODE_TEST_CASES_CREATE_ONLY";
     public static final String TEST_CASE_ORDER_EXHAUSTED = "CODE_TEST_CASE_ORDER_EXHAUSTED";
+    public static final String TEST_CASES_ALREADY_SYNCED = "CODE_TEST_CASES_ALREADY_SYNCED";
+    public static final String PUBLISHED_PROBLEM_REQUIRES_TEST_CASE = "CODE_PUBLISHED_PROBLEM_REQUIRES_TEST_CASE";
+    public static final String TEST_CASE_SYNC_COOLDOWN = "CODE_TEST_CASE_SYNC_COOLDOWN";
     public static final String TEST_CASE_SYNC_FAILED = "CODE_TEST_CASE_SYNC_FAILED";
     public static final String UNEXPECTED_ERROR = "CODE_UNEXPECTED_ERROR";
     public static final String UNSUPPORTED_LANGUAGE = "CODE_UNSUPPORTED_LANGUAGE";

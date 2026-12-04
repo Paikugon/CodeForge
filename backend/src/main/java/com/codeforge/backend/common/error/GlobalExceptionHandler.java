@@ -206,10 +206,13 @@ public class GlobalExceptionHandler {
                 "Response status error at {}",
                 request.getRequestURI(),
                 exception);
-        return error(
+        var response = error(
                 HttpStatus.valueOf(exception.getStatusCode().value()),
                 responseCode(exception.getReason(), INVALID_VALUE),
                 request);
+        return ResponseEntity.status(response.getStatusCode())
+                .headers(exception.getHeaders())
+                .body(response.getBody());
     }
 
     @ExceptionHandler(AuthenticationException.class)
