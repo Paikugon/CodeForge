@@ -120,6 +120,8 @@ public class SecurityConfig {
                         .authenticated()
                         .requestMatchers(HttpMethod.PUT, "/api/users/me/password")
                         .authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/problems/me/authored")
+                        .authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/problems/me/solved")
                         .authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/problems/me/unsolved")

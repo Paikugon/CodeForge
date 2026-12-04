@@ -46,13 +46,15 @@ public interface ProblemRepository extends JpaRepository<Problem, Long> {
                 p.difficulty, p.status, p.createdAt, p.updatedAt)
             from Problem p
             left join p.createdBy creator
-            where (:status is null or p.status = :status)
+            where (:authorId is null or creator.id = :authorId)
+              and (:status is null or p.status = :status)
               and (:difficulty is null or p.difficulty = :difficulty)
               and (:tagIds is null or (
                   select count(distinct tag.id) from p.tags tag where tag.id in :tagIds
               ) = :tagCount)
             """)
     Page<ProblemListResponse> findAllSummaries(
+            @Param("authorId") Long authorId,
             @Param("status") ProblemStatus status,
             @Param("difficulty") ProblemDifficulty difficulty,
             @Param("tagIds") Collection<Long> tagIds,

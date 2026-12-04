@@ -98,6 +98,19 @@ public class ProblemController {
         return problemService.findById(id, canManageProblems, canManageProblems);
     }
 
+    @GetMapping("/me/authored")
+    public Page<ProblemListResponse> findAuthoredByCurrentUser(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(required = false) String page,
+            @RequestParam(required = false) String size,
+            @RequestParam(required = false) ProblemStatus status,
+            @RequestParam(required = false) List<Long> tagIds,
+            @RequestParam(required = false) ProblemDifficulty difficulty,
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
+        PaginationValidator.validate(page, size, 100);
+        return problemService.findAuthored(Long.parseLong(jwt.getSubject()), status, difficulty, tagIds, pageable);
+    }
+
     @GetMapping("/me/solved")
     public Page<ProblemListResponse> findSolvedByCurrentUser(
             @AuthenticationPrincipal Jwt jwt,

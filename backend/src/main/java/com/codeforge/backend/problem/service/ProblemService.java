@@ -25,6 +25,7 @@ import com.codeforge.backend.user.repository.UserRepository;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -143,10 +144,22 @@ public class ProblemService {
             ProblemDifficulty difficulty,
             List<Long> tagIds,
             boolean isAdmin) {
+        return findSummaries(null, isAdmin ? status : ProblemStatus.PUBLISHED, difficulty, tagIds, pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<ProblemListResponse> findAuthored(
+            long authorId, ProblemStatus status, ProblemDifficulty difficulty, List<Long> tagIds, Pageable pageable) {
+        return findSummaries(authorId, status, difficulty, tagIds, pageable);
+    }
+
+    private Page<ProblemListResponse> findSummaries(
+            Long authorId, ProblemStatus status, ProblemDifficulty difficulty, List<Long> tagIds, Pageable pageable) {
         List<Long> normalizedTagIds = normalizeTagIds(tagIds);
         return withSubmissionStats(
                 problemRepository.findAllSummaries(
-                        isAdmin ? status : ProblemStatus.PUBLISHED,
+                        authorId,
+                        status,
                         difficulty,
                         normalizedTagIds,
                         normalizedTagIds == null ? 0 : normalizedTagIds.size(),
@@ -342,18 +355,17 @@ public class ProblemService {
         if (request.difficulty() != null && !request.difficulty().equals(problem.getDifficulty())) {
             problem.setDifficulty(request.difficulty());
         }
-        if (request.spjEnabled() != null || request.spjSource() != null) {
-            applySpj(problem, request);
-        }
+        boolean spjChanged = (request.spjEnabled() != null || request.spjSource() != null)
+                && applySpj(problem, request);
         if (request.tagIds() != null) {
             replaceTags(problem, request.tagIds());
         }
 
         try {
-            problem.markTestCasesPending();
-            // publish event to sync test cases after commit. The listener will handle the syncing of the test case directory.
-            eventPublisher.publishEvent(
-                    new TestCasesChangedEvent(problem.getId()));
+            if (spjChanged) {
+                problem.markTestCasesPending();
+                eventPublisher.publishEvent(new TestCasesChangedEvent(problem.getId()));
+            }
             return ProblemResponse.from(
                     problemRepository.saveAndFlush(problem),
                     List.of(),
@@ -367,7 +379,7 @@ public class ProblemService {
         }
     }
 
-    private void applySpj(Problem problem, ProblemRequest request) {
+    private boolean applySpj(Problem problem, ProblemRequest request) {
         boolean enabled = request.spjEnabled() != null
                 ? request.spjEnabled()
                 : problem.isSpjEnabled();
@@ -383,8 +395,10 @@ public class ProblemService {
                     HttpStatus.BAD_REQUEST, "CODE_SPJ_SOURCE_REQUIRED");
         }
 
+        boolean changed = enabled != problem.isSpjEnabled() || !Objects.equals(source, problem.getSpjSource());
         problem.setSpjEnabled(enabled);
         problem.setSpjSource(source);
+        return changed;
     }
 
     private void replaceTags(Problem problem, Set<Long> tagIds) {
