@@ -1,6 +1,7 @@
 package com.codeforge.backend.testcase.service;
 
 import com.codeforge.backend.problem.model.Problem;
+import com.codeforge.backend.problem.service.ProblemAccessService;
 import com.codeforge.backend.problem.repository.ProblemRepository;
 import com.codeforge.backend.testcase.dto.TestCaseRequest;
 import com.codeforge.backend.testcase.dto.TestCaseResponse;
@@ -9,7 +10,9 @@ import com.codeforge.backend.testcase.repository.TestCaseRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import com.codeforge.backend.testcase.event.TestCasesChangedEvent;
@@ -40,14 +43,25 @@ public class TestCaseService {
     }
 
     @Transactional
-    public TestCaseResponse create(Long problemId, TestCaseRequest request) {
-        return createBatch(problemId, List.of(request)).getFirst();
+    public TestCaseResponse create(Long problemId, TestCaseRequest request, Authentication authentication) {
+        return createBatch(problemId, List.of(request), authentication).getFirst();
     }
 
     @Transactional
-    public List<TestCaseResponse> createBatch(Long problemId, List<TestCaseRequest> requests) {
+    public List<TestCaseResponse> createBatch(
+            Long problemId, List<TestCaseRequest> requests, Authentication authentication) {
+        return insertBatch(lockProblemForTestCaseChange(problemId, authentication, true), requests);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public List<TestCaseResponse> createInitialBatch(Problem problem, List<TestCaseRequest> requests) {
+        return insertBatch(problem, requests);
+    }
+
+    private List<TestCaseResponse> insertBatch(Problem problem, List<TestCaseRequest> requests) {
         validateBatchContent(requests);
-        markTestCasesUnsynced(problemId);
+        problem.setTestCasesSynced(false);
+        Long problemId = problem.getId();
         Integer largestExistingIndex = testCaseRepository.findMaxOrderIndexByProblemId(problemId);
         long nextIndex = largestExistingIndex == null ? 0 : (long) largestExistingIndex + 1;
         // Reserve explicit indexes before assigning omitted ones, regardless of array
@@ -90,10 +104,11 @@ public class TestCaseService {
     public TestCaseResponse update(
             Long problemId,
             Long testCaseId,
-            TestCaseRequest request) {
+            TestCaseRequest request,
+            Authentication authentication) {
 
         validateBatchContent(List.of(request));
-        markTestCasesUnsynced(problemId);
+        lockProblemForTestCaseChange(problemId, authentication, false).setTestCasesSynced(false);
 
         TestCase testCase = testCaseRepository
                 .findByIdAndProblemId(testCaseId, problemId)
@@ -114,8 +129,8 @@ public class TestCaseService {
     }
 
     @Transactional
-    public void delete(Long problemId, Long testCaseId) {
-        markTestCasesUnsynced(problemId);
+    public void delete(Long problemId, Long testCaseId, Authentication authentication) {
+        lockProblemForTestCaseChange(problemId, authentication, false).setTestCasesSynced(false);
 
         TestCase testCase = testCaseRepository
                 .findByIdAndProblemId(testCaseId, problemId)
@@ -158,16 +173,16 @@ public class TestCaseService {
     }
 
     @Transactional
-    public void updateSampleBatch(Long problemId, List<Long> ids, boolean sample) {
-        markTestCasesUnsynced(problemId);
+    public void updateSampleBatch(Long problemId, List<Long> ids, boolean sample, Authentication authentication) {
+        lockProblemForTestCaseChange(problemId, authentication, false).setTestCasesSynced(false);
         validateSelection(problemId, ids);
         testCaseRepository.updateSampleBatch(problemId, ids, sample, java.time.OffsetDateTime.now());
         eventPublisher.publishEvent(new TestCasesChangedEvent(problemId));
     }
 
     @Transactional
-    public void deleteBatch(Long problemId, List<Long> ids) {
-        markTestCasesUnsynced(problemId);
+    public void deleteBatch(Long problemId, List<Long> ids, Authentication authentication) {
+        lockProblemForTestCaseChange(problemId, authentication, false).setTestCasesSynced(false);
         validateSelection(problemId, ids);
         testCaseRepository.deleteSelected(problemId, ids);
         eventPublisher.publishEvent(new TestCasesChangedEvent(problemId));
@@ -200,14 +215,24 @@ public class TestCaseService {
             throw new ResponseStatusException(HttpStatus.CONTENT_TOO_LARGE, "CODE_TEST_CASE_IMPORT_TOO_LARGE");
     }
 
-    private void markTestCasesUnsynced(Long problemId) {
+    private Problem lockProblemForTestCaseChange(
+            Long problemId, Authentication authentication, boolean addingTestCases) {
         Problem problem = problemRepository
                 .findByIdForTestCaseUpdate(problemId)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         PROBLEM_NOT_FOUND));
 
-        problem.setTestCasesSynced(false);
+        boolean canManageProblems = authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority())
+                        || "ROLE_PROBLEM_MANAGER".equals(authority.getAuthority()));
+        boolean ownerCanChange = addingTestCases
+                ? ProblemAccessService.canAddOwnedTestCases(problem, authentication)
+                : ProblemAccessService.canEditOwnedDraft(problem, authentication);
+        if (!canManageProblems && !ownerCanChange) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, FORBIDDEN);
+        }
+        return problem;
     }
 
     private TestCaseResponse toResponse(TestCase testCase) {

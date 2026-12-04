@@ -15,15 +15,19 @@ import com.codeforge.backend.problem.event.ProblemDeletedEvent;
 import com.codeforge.backend.testcase.model.TestCase;
 import com.codeforge.backend.testcase.repository.TestCaseRepository;
 import com.codeforge.backend.testcase.service.TestCaseService;
+import com.codeforge.backend.testcase.service.TestCaseSyncService;
 import com.codeforge.backend.tag.model.Tag;
 import com.codeforge.backend.tag.repository.TagRepository;
 import com.codeforge.backend.tag.dto.TagResponse;
 import com.codeforge.backend.user.model.User;
 import com.codeforge.backend.user.repository.UserRepository;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.LinkedHashSet;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -39,6 +43,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import static com.codeforge.backend.common.error.ErrorCode.TAG_NOT_FOUND;
+import static com.codeforge.backend.common.error.ErrorCode.TEST_CASE_SYNC_FAILED;
 
 @Service
 public class ProblemService {
@@ -49,6 +54,7 @@ public class ProblemService {
     private final SubmissionRepository submissionRepository;
     private final TagRepository tagRepository;
     private final TestCaseService testCaseService;
+    private final TestCaseSyncService testCaseSyncService;
     private final UserRepository userRepository;
 
     public ProblemService(
@@ -58,6 +64,7 @@ public class ProblemService {
             SubmissionRepository submissionRepository,
             TagRepository tagRepository,
             TestCaseService testCaseService,
+            TestCaseSyncService testCaseSyncService,
             UserRepository userRepository) {
         this.problemRepository = problemRepository;
         this.testCaseRepository = testCaseRepository;
@@ -65,6 +72,7 @@ public class ProblemService {
         this.submissionRepository = submissionRepository;
         this.tagRepository = tagRepository;
         this.testCaseService = testCaseService;
+        this.testCaseSyncService = testCaseSyncService;
         this.userRepository = userRepository;
     }
 
@@ -98,7 +106,7 @@ public class ProblemService {
             Problem saved = problemRepository.saveAndFlush(problem);
             List<TestCaseResponse> testCases = request.testCases() == null || request.testCases().isEmpty()
                     ? List.of()
-                    : testCaseService.createBatch(saved.getId(), request.testCases());
+                    : testCaseService.createInitialBatch(saved, request.testCases());
             return ProblemResponse.from(
                     saved,
                     testCases,
@@ -214,7 +222,9 @@ public class ProblemService {
     @Transactional(readOnly = true)
     public ProblemResponse authoring(Long id, Long userId, boolean canManageProblems) {
         Problem problem = problemRepository.findById(id).orElseThrow(() -> new ProblemNotFoundException(id));
-        requireCanEdit(problem, userId, canManageProblems);
+        if (!canManageProblems && !ProblemAccessService.isOwner(problem, userId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "CODE_FORBIDDEN");
+        }
         return ProblemResponse.from(problem, List.of(), true);
     }
 
@@ -295,6 +305,8 @@ public class ProblemService {
         }
 
         problemRepository.delete(problem);
+        // event to remove test cases from storage after commit. The listener will
+        // handle the deletion of the test case directory.
         eventPublisher.publishEvent(new ProblemDeletedEvent(id));
     }
 
@@ -339,6 +351,7 @@ public class ProblemService {
 
         try {
             problem.setTestCasesSynced(false);
+            // publish event to sync test cases after commit. The listener will handle the syncing of the test case directory.
             eventPublisher.publishEvent(
                     new TestCasesChangedEvent(problem.getId()));
             return ProblemResponse.from(
@@ -409,6 +422,56 @@ public class ProblemService {
         problem.setReviewNote(null);
     }
 
+    @Transactional
+    public void approve(Long id, Long reviewerId) {
+        Problem problem = problemRepository.findByIdForTestCaseUpdate(id)
+                .orElseThrow(() -> new ProblemNotFoundException(id));
+
+        requirePendingReview(problem);
+
+        if (testCaseRepository.countByProblemId(id) == 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "CODE_TEST_CASES_REQUIRED");
+        }
+
+        User reviewer = userRepository.findById(reviewerId)
+                .orElseThrow(() -> new ProblemNotFoundException(reviewerId));
+
+        try {
+            testCaseSyncService.syncProblem(id);
+        } catch (IOException exception) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, TEST_CASE_SYNC_FAILED, exception);
+        }
+
+        problem.setStatus(ProblemStatus.PUBLISHED);
+        problem.setReviewedBy(reviewer);
+        problem.setReviewedAt(OffsetDateTime.now(ZoneOffset.UTC));
+        problem.setReviewNote(null);
+    }
+
+    @Transactional
+    public void reject(Long id, Long reviewerId, String reviewNote) {
+        Problem problem = problemRepository.findByIdForTestCaseUpdate(id)
+                .orElseThrow(() -> new ProblemNotFoundException(id));
+
+        requirePendingReview(problem);
+
+        User reviewer = userRepository.findById(reviewerId)
+                .orElseThrow(() -> new ProblemNotFoundException(reviewerId));
+
+        problem.setStatus(ProblemStatus.REJECTED);
+        problem.setReviewedBy(reviewer);
+        problem.setReviewedAt(OffsetDateTime.now(ZoneOffset.UTC));
+        problem.setReviewNote(reviewNote.strip());
+    }
+
+    private void requirePendingReview(Problem problem) {
+        if (problem.getStatus() != ProblemStatus.PENDING_REVIEW) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "CODE_PROBLEM_NOT_PENDING_REVIEW");
+        }
+    }
+
     // helper method to check if the user can edit the problem. Throws a
     // ResponseStatusException if not allowed.
     private void requireCanEdit(Problem problem, Long userId, boolean canManageProblems) {
@@ -416,9 +479,7 @@ public class ProblemService {
             return;
         }
 
-        boolean isOwner = problem.getCreatedBy() != null
-                && userId != null
-                && userId.equals(problem.getCreatedBy().getId());
+        boolean isOwner = ProblemAccessService.isOwner(problem, userId);
         boolean isEditable = problem.getStatus() == ProblemStatus.DRAFT
                 || problem.getStatus() == ProblemStatus.REJECTED;
 

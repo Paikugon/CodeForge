@@ -4,6 +4,7 @@ import com.codeforge.backend.common.pagination.PaginationValidator;
 import com.codeforge.backend.problem.dto.ProblemRequest;
 import com.codeforge.backend.problem.dto.ProblemListResponse;
 import com.codeforge.backend.problem.dto.ProblemResponse;
+import com.codeforge.backend.problem.dto.ProblemReviewRequest;
 import com.codeforge.backend.problem.dto.RunCodeRequest;
 import com.codeforge.backend.problem.dto.RunCodeResponse;
 import com.codeforge.backend.problem.enums.ProblemStatus;
@@ -152,9 +153,10 @@ public class ProblemController {
     @GetMapping("/{id}/authoring")
     @PreAuthorize("isAuthenticated()")
     public ProblemResponse authoring(
-        @PathVariable Long id, 
-        Authentication authentication) {
-        return problemService.authoring(id, Long.parseLong(authentication.getName()), canManageProblems(authentication));
+            @PathVariable Long id,
+            Authentication authentication) {
+        return problemService.authoring(id, Long.parseLong(authentication.getName()),
+                canManageProblems(authentication));
     }
 
     @PostMapping("/{id}/run")
@@ -187,5 +189,27 @@ public class ProblemController {
             @PathVariable Long id,
             @AuthenticationPrincipal Jwt jwt) {
         problemService.submitForReview(id, Long.parseLong(jwt.getSubject()));
+    }
+
+    @PostMapping("/{id}/approve")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasAnyRole('ADMIN', 'PROBLEM_MANAGER')")
+    public void approve(
+            @PathVariable Long id,
+            @AuthenticationPrincipal Jwt jwt) {
+        problemService.approve(id, Long.parseLong(jwt.getSubject()));
+    }
+
+    @PostMapping("/{id}/reject")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasAnyRole('ADMIN', 'PROBLEM_MANAGER')")
+    public void reject(
+            @PathVariable Long id,
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody ProblemReviewRequest request) {
+        problemService.reject(
+                id,
+                Long.parseLong(jwt.getSubject()),
+                request.reviewNote());
     }
 }

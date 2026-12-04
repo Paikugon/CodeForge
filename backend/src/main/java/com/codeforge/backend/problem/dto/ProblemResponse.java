@@ -24,6 +24,7 @@ public record ProblemResponse(
         @JsonInclude(JsonInclude.Include.NON_NULL) Boolean spjEnabled,
         @JsonInclude(JsonInclude.Include.NON_NULL) String spjSource,
         ProblemStatus status,
+        @JsonInclude(JsonInclude.Include.NON_NULL) String reviewNote,
         OffsetDateTime createdAt,
         OffsetDateTime updatedAt,
         List<TagResponse> tags,
@@ -45,7 +46,7 @@ public record ProblemResponse(
     public static ProblemResponse from(
             Problem problem,
             List<TestCaseResponse> testCases,
-            boolean includeSpecialJudgeDetails) {
+            boolean includeAuthoringDetails) {
         return new ProblemResponse(
                 problem.getId(),
                 problem.getTitle(),
@@ -55,9 +56,10 @@ public record ProblemResponse(
                 problem.getDescription(),
                 problem.getTimeLimitMs(),
                 problem.getMemoryLimitMb(),
-                includeSpecialJudgeDetails ? problem.isSpjEnabled() : null,
-                includeSpecialJudgeDetails ? problem.getSpjSource() : null,
+                includeAuthoringDetails ? problem.isSpjEnabled() : null,
+                includeAuthoringDetails ? problem.getSpjSource() : null,
                 problem.getStatus(),
+                includeAuthoringDetails ? problem.getReviewNote() : null,
                 problem.getCreatedAt(),
                 problem.getUpdatedAt(),
                 problem.getTags().stream().map(TagResponse::from).toList(),
@@ -74,7 +76,7 @@ public record ProblemResponse(
 
         return new ProblemResponse(
                 id, title, createdBy, slug, difficulty, description, timeLimitMs, memoryLimitMb,
-                spjEnabled, spjSource, status, createdAt, updatedAt, tags, testCases,
+                spjEnabled, spjSource, status, reviewNote, createdAt, updatedAt, tags, testCases,
                 stats.acceptedSubmissionCount(), stats.judgedSubmissionCount(),
                 stats.acceptanceRate());
     }

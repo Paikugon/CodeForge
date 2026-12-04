@@ -1,6 +1,7 @@
 package com.codeforge.backend.testcase.service;
 
 import com.codeforge.backend.judge.service.TestCaseStorageService;
+import com.codeforge.backend.problem.enums.ProblemStatus;
 import com.codeforge.backend.problem.model.Problem;
 import com.codeforge.backend.problem.repository.ProblemRepository;
 import com.codeforge.backend.problem.service.ProblemNotFoundException;
@@ -46,13 +47,23 @@ public class TestCaseSyncService {
         this.cleanupService = cleanupService;
     }
 
-    @Transactional(rollbackFor = Exception.class, propagation = Propagation.REQUIRES_NEW)
+    @Transactional(rollbackFor = IOException.class)
     public void syncProblem(Long problemId) throws IOException {
-
-        Problem problem = problemRepository
-                .findByIdForTestCaseUpdate(problemId)
+        Problem problem = problemRepository.findByIdForTestCaseUpdate(problemId)
                 .orElseThrow(() -> new ProblemNotFoundException(problemId));
+        syncSnapshot(problem);
+    }
 
+    @Transactional(propagation = Propagation.REQUIRES_NEW, rollbackFor = IOException.class)
+    public void syncPublishedProblem(Long problemId) throws IOException {
+        Problem problem = problemRepository.findByIdForTestCaseUpdate(problemId).orElse(null);
+        if (problem != null && problem.getStatus() == ProblemStatus.PUBLISHED) {
+            syncSnapshot(problem);
+        }
+    }
+
+    private void syncSnapshot(Problem problem) throws IOException {
+        Long problemId = problem.getId();
         List<TestCase> testCases = repository
                 .findByProblemIdOrderByOrderIndexAscIdAsc(problemId);
 

@@ -1,6 +1,7 @@
 package com.codeforge.backend.problem.service;
 
 import com.codeforge.backend.problem.enums.ProblemStatus;
+import com.codeforge.backend.problem.model.Problem;
 import com.codeforge.backend.problem.repository.ProblemRepository;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -18,6 +19,29 @@ public class ProblemAccessService {
 
     @Transactional(readOnly = true)
     public boolean canEditDraft(Long problemId, Authentication authentication) {
+        return problemRepository.findById(problemId)
+                .map(problem -> canEditOwnedDraft(problem, authentication))
+                .orElse(false);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean canAddTestCases(Long problemId, Authentication authentication) {
+        return problemRepository.findById(problemId)
+                .map(problem -> canAddOwnedTestCases(problem, authentication))
+                .orElse(false);
+    }
+
+    public static boolean canEditOwnedDraft(Problem problem, Authentication authentication) {
+        return isOwner(problem, authentication)
+                && (problem.getStatus() == ProblemStatus.DRAFT || problem.getStatus() == ProblemStatus.REJECTED);
+    }
+
+    public static boolean canAddOwnedTestCases(Problem problem, Authentication authentication) {
+        return canEditOwnedDraft(problem, authentication)
+                || (problem.getStatus() == ProblemStatus.PUBLISHED && isOwner(problem, authentication));
+    }
+
+    private static boolean isOwner(Problem problem, Authentication authentication) {
         if (authentication == null
                 || !(authentication.getPrincipal() instanceof Jwt jwt)) {
             return false;
@@ -30,14 +54,10 @@ public class ProblemAccessService {
             return false;
         }
 
-        return problemRepository.findById(problemId)
-                .map(problem -> {
-                    boolean isOwner = problem.getCreatedBy() != null
-                            && userId.equals(problem.getCreatedBy().getId());
-                    boolean isEditable = problem.getStatus() == ProblemStatus.DRAFT
-                            || problem.getStatus() == ProblemStatus.REJECTED;
-                    return isOwner && isEditable;
-                })
-                .orElse(false);
+        return isOwner(problem, userId);
+    }
+
+    public static boolean isOwner(Problem problem, Long userId) {
+        return userId != null && problem.getCreatedBy() != null && userId.equals(problem.getCreatedBy().getId());
     }
 }

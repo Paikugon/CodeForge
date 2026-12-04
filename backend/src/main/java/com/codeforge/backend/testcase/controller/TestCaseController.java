@@ -26,6 +26,7 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -47,14 +48,15 @@ public class TestCaseController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'PROBLEM_MANAGER') or @problemAccess.canEditDraft(#p0, authentication)")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PROBLEM_MANAGER') or @problemAccess.canAddTestCases(#p0, authentication)")
     public ResponseEntity<TestCaseResponse> create(
             @PathVariable Long problemId,
-            @Valid @RequestBody TestCaseRequest request) {
+            @Valid @RequestBody TestCaseRequest request,
+            Authentication authentication) {
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)
-                .body(testCaseService.create(problemId, request));
+                .body(testCaseService.create(problemId, request, authentication));
     }
 
     @GetMapping
@@ -71,12 +73,13 @@ public class TestCaseController {
     }
 
     @PostMapping("/batch")
-    @PreAuthorize("hasAnyRole('ADMIN', 'PROBLEM_MANAGER') or @problemAccess.canEditDraft(#p0, authentication)")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PROBLEM_MANAGER') or @problemAccess.canAddTestCases(#p0, authentication)")
     @ResponseStatus(HttpStatus.CREATED)
     public List<TestCaseResponse> createBatch(
             @PathVariable Long problemId,
-            @Valid @RequestBody TestCaseBatchRequest request) {
-        return testCaseService.createBatch(problemId, request.testCases());
+            @Valid @RequestBody TestCaseBatchRequest request,
+            Authentication authentication) {
+        return testCaseService.createBatch(problemId, request.testCases(), authentication);
     }
 
     @PutMapping("/{testCaseId}")
@@ -84,9 +87,10 @@ public class TestCaseController {
     public TestCaseResponse update(
             @PathVariable Long problemId,
             @PathVariable Long testCaseId,
-            @Valid @RequestBody TestCaseRequest request) {
+            @Valid @RequestBody TestCaseRequest request,
+            Authentication authentication) {
 
-        return testCaseService.update(problemId, testCaseId, request);
+        return testCaseService.update(problemId, testCaseId, request, authentication);
     }
 
     @DeleteMapping("/{testCaseId}")
@@ -94,9 +98,9 @@ public class TestCaseController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(
             @PathVariable Long problemId,
-            @PathVariable Long testCaseId) {
+            @PathVariable Long testCaseId, Authentication authentication) {
 
-        testCaseService.delete(problemId, testCaseId);
+        testCaseService.delete(problemId, testCaseId, authentication);
     }
 
     @GetMapping("/status")
@@ -123,31 +127,33 @@ public class TestCaseController {
     @PatchMapping("/batch")
     @PreAuthorize("hasAnyRole('ADMIN', 'PROBLEM_MANAGER') or @problemAccess.canEditDraft(#p0, authentication)")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void updateBatch(@PathVariable Long problemId, @Valid @RequestBody TestCaseBatchUpdateRequest request) {
-        testCaseService.updateSampleBatch(problemId, request.ids(), request.isSample());
+    public void updateBatch(@PathVariable Long problemId,
+            @Valid @RequestBody TestCaseBatchUpdateRequest request, Authentication authentication) {
+        testCaseService.updateSampleBatch(problemId, request.ids(), request.isSample(), authentication);
     }
 
     @PostMapping("/batch-delete")
     @PreAuthorize("hasAnyRole('ADMIN', 'PROBLEM_MANAGER') or @problemAccess.canEditDraft(#p0, authentication)")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void deleteBatch(@PathVariable Long problemId, @Valid @RequestBody TestCaseSelectionRequest request) {
-        testCaseService.deleteBatch(problemId, request.ids());
+    public void deleteBatch(@PathVariable Long problemId,
+            @Valid @RequestBody TestCaseSelectionRequest request, Authentication authentication) {
+        testCaseService.deleteBatch(problemId, request.ids(), authentication);
     }
 
     @PostMapping(value = "/import/preview", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasAnyRole('ADMIN', 'PROBLEM_MANAGER') or @problemAccess.canEditDraft(#p0, authentication)")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PROBLEM_MANAGER') or @problemAccess.canAddTestCases(#p0, authentication)")
     public TestCaseImportService.Preview preview(@PathVariable Long problemId,
             @RequestPart("files") List<MultipartFile> files) {
         return importService.preview(problemId, files);
     }
 
     @PostMapping(value = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasAnyRole('ADMIN', 'PROBLEM_MANAGER') or @problemAccess.canEditDraft(#p0, authentication)")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PROBLEM_MANAGER') or @problemAccess.canAddTestCases(#p0, authentication)")
     @ResponseStatus(HttpStatus.CREATED)
     public TestCaseImportService.Imported importFiles(@PathVariable Long problemId,
             @RequestPart("files") List<MultipartFile> files,
-            @Valid @RequestPart("manifest") TestCaseImportRequest manifest) {
-        return importService.importFiles(problemId, files, manifest);
+            @Valid @RequestPart("manifest") TestCaseImportRequest manifest, Authentication authentication) {
+        return importService.importFiles(problemId, files, manifest, authentication);
     }
 
     @PostMapping("/sync")

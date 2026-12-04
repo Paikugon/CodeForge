@@ -2,6 +2,7 @@ package com.codeforge.backend.testcase.service;
 
 import com.codeforge.backend.testcase.dto.*;
 import org.springframework.stereotype.Service;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.*;
@@ -30,7 +31,8 @@ public class TestCaseImportService {
                 previewText(entry.getValue().input.text()), previewText(entry.getValue().output.text()))).toList());
     }
 
-    public Imported importFiles(Long problemId, List<MultipartFile> files, TestCaseImportRequest manifest) {
+    public Imported importFiles(Long problemId, List<MultipartFile> files, TestCaseImportRequest manifest,
+            Authentication authentication) {
         if (manifest == null || manifest.testCases() == null || manifest.testCases().isEmpty()
                 || manifest.testCases().size() > TestCaseLimits.MAX_CASES)
             fail("CODE_TEST_CASE_IMPORT_MANIFEST", "");
@@ -46,7 +48,7 @@ public class TestCaseImportService {
         }
         if (seen.size() != parsed.size()) fail("CODE_TEST_CASE_IMPORT_MANIFEST", "");
         // The proxied service owns one DB transaction and publishes one sync event.
-        return new Imported(testCases.createBatch(problemId, requests).size());
+        return new Imported(testCases.createBatch(problemId, requests, authentication).size());
     }
 
     private Map<String, Pair> parse(List<MultipartFile> files) {

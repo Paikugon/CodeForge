@@ -25,7 +25,7 @@ public class TestCaseSyncListener {
     )
     public void onTestCasesChanged(TestCasesChangedEvent event) {
         try {
-            syncService.syncProblem(event.problemId());
+            syncService.syncPublishedProblem(event.problemId());
         } catch (Exception e) {
             log.error(
                     "Failed to sync test cases for problem {}",
