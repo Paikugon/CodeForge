@@ -26,7 +26,9 @@ export function AdminError({
       <span>
         {api?.status === 401
           ? t("loginRequired")
-          : api?.status === 403 && code !== "CODE_PASSWORD_CHANGE_REQUIRED"
+          : api?.status === 403 &&
+              code !== "CODE_PASSWORD_CHANGE_REQUIRED" &&
+              code !== "CODE_PROBLEM_SELF_REVIEW_FORBIDDEN"
             ? t("forbidden")
             : t(`errors.${code}`, {
                 defaultValue: t("errors.generic"),
@@ -137,12 +139,16 @@ export function ConfirmDialog({
   title,
   children,
   pending,
+  confirmDisabled = false,
+  confirmTone = "danger",
   onConfirm,
   onCancel,
 }: {
   title: string;
   children: ReactNode;
   pending: boolean;
+  confirmDisabled?: boolean;
+  confirmTone?: "danger" | "primary";
   onConfirm: () => void;
   onCancel: () => void;
 }) {
@@ -177,8 +183,8 @@ export function ConfirmDialog({
         </button>
         <button
           type="button"
-          className="button danger"
-          disabled={pending}
+          className={`button ${confirmTone}`}
+          disabled={pending || confirmDisabled}
           onClick={onConfirm}
         >
           {t("confirm")}

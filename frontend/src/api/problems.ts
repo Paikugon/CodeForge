@@ -1,4 +1,9 @@
-import type { Problem, ProblemPage, ProblemDetail } from "../types/problem";
+import type {
+  Problem,
+  ProblemPage,
+  ProblemDetail,
+  ProblemStatus,
+} from "../types/problem";
 import type { RunCodeRequest, RunCodeResponse } from "../types/run";
 import { apiRequest, createQuery } from "./http";
 
@@ -11,7 +16,6 @@ export type ProblemRequest = {
   memoryLimitMb?: number;
   spjEnabled: boolean;
   spjSource?: string | null;
-  enabled?: boolean | null;
   tagIds?: number[];
 };
 
@@ -19,7 +23,7 @@ export type GetProblemsParams = {
   page?: number;
   size?: number;
   sort?: string;
-  enabled?: boolean;
+  status?: ProblemStatus;
   difficulty?: Problem["difficulty"];
   tagIds?: number[];
 };
@@ -28,25 +32,14 @@ export async function getProblems(
   params: GetProblemsParams = {},
   signal?: AbortSignal,
 ): Promise<ProblemPage> {
-  const {
-    page = 0,
-    size = 20,
-    sort = "createdAt,desc",
-    enabled,
-    difficulty,
-    tagIds = [],
-  } = params;
+  return getProblemPage("/api/problems", params, signal);
+}
 
-  const query = createQuery({
-    page,
-    size,
-    sort,
-    enabled,
-    difficulty,
-    tagIds: tagIds.length > 0 ? tagIds.join(",") : undefined,
-  });
-
-  return apiRequest<ProblemPage>(`/api/problems${query}`, { signal });
+export function getAuthoredProblems(
+  params: GetProblemsParams = {},
+  signal?: AbortSignal,
+) {
+  return getProblemPage("/api/problems/me/authored", params, signal);
 }
 
 export async function getProblemById(
@@ -100,14 +93,14 @@ export async function getSolvedProblems(
   params: GetProblemsParams = {},
   signal?: AbortSignal,
 ): Promise<ProblemPage> {
-  return getUserProblems("/api/problems/me/solved", params, signal);
+  return getProblemPage("/api/problems/me/solved", params, signal);
 }
 
 export async function getUnsolvedProblems(
   params: GetProblemsParams = {},
   signal?: AbortSignal,
 ): Promise<ProblemPage> {
-  return getUserProblems("/api/problems/me/unsolved", params, signal);
+  return getProblemPage("/api/problems/me/unsolved", params, signal);
 }
 
 export async function getUserSolvedProblems(
@@ -115,7 +108,7 @@ export async function getUserSolvedProblems(
   params: GetProblemsParams = {},
   signal?: AbortSignal,
 ): Promise<ProblemPage> {
-  return getUserProblems(
+  return getProblemPage(
     `/api/problems/${encodeURIComponent(userId)}/solved`,
     params,
     signal,
@@ -127,14 +120,14 @@ export async function getUserUnsolvedProblems(
   params: GetProblemsParams = {},
   signal?: AbortSignal,
 ): Promise<ProblemPage> {
-  return getUserProblems(
+  return getProblemPage(
     `/api/problems/${encodeURIComponent(userId)}/unsolved`,
     params,
     signal,
   );
 }
 
-async function getUserProblems(
+async function getProblemPage(
   path: string,
   params: GetProblemsParams,
   signal?: AbortSignal,
@@ -143,12 +136,13 @@ async function getUserProblems(
     page = 0,
     size = 20,
     sort = "createdAt,desc",
+    status,
     difficulty,
     tagIds = [],
   } = params;
 
   return apiRequest<ProblemPage>(
-    `${path}${createQuery({ page, size, sort, difficulty, tagIds: tagIds.length ? tagIds.join(",") : undefined })}`,
+    `${path}${createQuery({ page, size, sort, status, difficulty, tagIds: tagIds.length ? tagIds.join(",") : undefined })}`,
     { signal },
   );
 }

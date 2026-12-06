@@ -1,5 +1,31 @@
 export const adminResources = {
   vi: {
+    authoredProblems: "Bài của tôi",
+    allProblems: "Tất cả bài tập",
+    problemScope: "Danh sách",
+    problemStatus: "Trạng thái",
+    openProblem: "Mở bài",
+    statuses: {
+      DRAFT: "Bản nháp",
+      PENDING_REVIEW: "Chờ duyệt",
+      PUBLISHED: "Đã xuất bản",
+      REJECTED: "Bị từ chối",
+      DISABLED: "Đã tắt",
+    },
+    review: {
+      "submit-review": "Gửi duyệt",
+      approve: "Duyệt và xuất bản",
+      reject: "Từ chối",
+      note: "Lý do từ chối",
+      savedVersion: "Thao tác này áp dụng cho phiên bản đã lưu.",
+    },
+    syncStatuses: {
+      PENDING: "Chờ đồng bộ sang judge",
+      SYNCED: "Đã đồng bộ sang judge",
+      FAILED: "Đồng bộ sang judge thất bại",
+    },
+    lastSyncAt: "Lần thử gần nhất {{date}}",
+    testCaseCount: "{{count}} test case",
     editorTabs: "Các phần chỉnh sửa bài tập",
     tabs: {
       general: "Thông tin chung",
@@ -62,7 +88,7 @@ export const adminResources = {
     spj: "Dùng Special Judge",
     spjSource: "Mã nguồn Special Judge",
     draftNote:
-      "Bài mới được tạo ở trạng thái ẩn. Thêm test case rồi mở bài khi đã sẵn sàng.",
+      "Bài mới được lưu dưới dạng bản nháp. Thêm test case trước khi gửi duyệt.",
     formInvalid: "Kiểm tra tên bài, slug, nội dung, giới hạn và mã SPJ.",
     tagLimit: "Chỉ chọn tối đa 20 thẻ.",
     chooseFile: "Chọn file",
@@ -95,7 +121,7 @@ export const adminResources = {
     unsynced: "Chưa đồng bộ sang judge",
     sync: "Đồng bộ lại",
     syncNote:
-      "Mỗi đợt lưu tự đồng bộ một lần. Nếu chưa đồng bộ thành công, hãy thử lại bằng nút Đồng bộ.",
+      "Thay đổi test case của bài đã xuất bản sẽ tự động đồng bộ sang judge.",
     importTitle: "Import test case",
     importHint:
       "Chọn một ZIP hoặc các cặp 001.in / 001.out. UTF-8, tối đa 100 cặp; 5 MiB mỗi file, 50 MiB tổng sau giải nén. Import sẽ thêm vào các test hiện có.",
@@ -124,6 +150,15 @@ export const adminResources = {
       next: "Trang sau",
     },
     errors: {
+      CODE_INVALID_PROBLEM_STATUS:
+        "Chỉ tác giả có quyền gửi bài ở trạng thái bản nháp hoặc bị từ chối.",
+      CODE_PROBLEM_NOT_PENDING_REVIEW: "Bài phải đang chờ duyệt.",
+      CODE_TEST_CASES_REQUIRED: "Hãy thêm ít nhất một test case.",
+      CODE_PROBLEM_SELF_REVIEW_FORBIDDEN:
+        "Bạn không thể tự duyệt bài của mình.",
+      CODE_TEST_CASES_ALREADY_SYNCED: "Test case đã được đồng bộ.",
+      CODE_TEST_CASE_SYNC_COOLDOWN: "Hãy đợi trước khi thử đồng bộ lại.",
+      CODE_PROBLEM_HAS_NO_TEST_CASES: "Hãy thêm ít nhất một test case.",
       CODE_LAST_ACTIVE_ADMIN:
         "Cần giữ ít nhất một quản trị viên đang hoạt động.",
       CODE_USER_NOT_FOUND: "Không tìm thấy tài khoản. Hãy tải lại danh sách.",
@@ -157,6 +192,33 @@ export const adminResources = {
     },
   },
   en: {
+    authoredProblems: "My problems",
+    allProblems: "All problems",
+    problemScope: "List",
+    problemStatus: "Status",
+    openProblem: "Open",
+    statuses: {
+      DRAFT: "Draft",
+      PENDING_REVIEW: "Pending review",
+      PUBLISHED: "Published",
+      REJECTED: "Rejected",
+      DISABLED: "Disabled",
+    },
+    review: {
+      "submit-review": "Submit for review",
+      approve: "Approve and publish",
+      reject: "Reject",
+      note: "Rejection reason",
+      savedVersion: "This action applies to the saved version.",
+    },
+    syncStatuses: {
+      PENDING: "Waiting to sync to the judge",
+      SYNCED: "Synced to the judge",
+      FAILED: "Judge sync failed",
+    },
+    lastSyncAt: "Last sync attempt {{date}}",
+    testCaseCount_one: "{{count}} test case",
+    testCaseCount_other: "{{count}} test cases",
     editorTabs: "Problem editor sections",
     tabs: {
       general: "General",
@@ -219,7 +281,7 @@ export const adminResources = {
     spj: "Use Special Judge",
     spjSource: "Special Judge source",
     draftNote:
-      "New problems start hidden. Add test cases before making them visible.",
+      "New problems start as drafts. Add test cases before submitting for review.",
     formInvalid: "Check the title, slug, statement, limits and SPJ source.",
     tagLimit: "Choose up to 20 tags.",
     chooseFile: "Choose file",
@@ -251,8 +313,7 @@ export const adminResources = {
     synced: "Synced to judge",
     unsynced: "Not synced to judge",
     sync: "Sync again",
-    syncNote:
-      "Each saved batch triggers one sync. If syncing fails, use Sync again.",
+    syncNote: "Test case changes to published problems sync automatically.",
     importTitle: "Import test cases",
     importHint:
       "Choose a ZIP or matching 001.in / 001.out files. UTF-8, up to 100 pairs; 5 MiB/file and 50 MiB total after decompression. Imports append to existing cases.",
@@ -281,6 +342,14 @@ export const adminResources = {
       next: "Next page",
     },
     errors: {
+      CODE_INVALID_PROBLEM_STATUS:
+        "Only the author can submit a draft or rejected problem.",
+      CODE_PROBLEM_NOT_PENDING_REVIEW: "The problem must be pending review.",
+      CODE_TEST_CASES_REQUIRED: "Add at least one test case.",
+      CODE_PROBLEM_SELF_REVIEW_FORBIDDEN: "You cannot review your own problem.",
+      CODE_TEST_CASES_ALREADY_SYNCED: "Test cases are already synced.",
+      CODE_TEST_CASE_SYNC_COOLDOWN: "Wait before retrying the sync.",
+      CODE_PROBLEM_HAS_NO_TEST_CASES: "Add at least one test case.",
       CODE_LAST_ACTIVE_ADMIN: "At least one active administrator must remain.",
       CODE_USER_NOT_FOUND: "Account not found. Refresh the list.",
       CODE_PASSWORD_BCRYPT_LIMIT: "Passwords cannot exceed 72 UTF-8 bytes.",

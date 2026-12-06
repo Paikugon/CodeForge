@@ -2,6 +2,16 @@ import type { TestCase } from "./testcase";
 import type { Page } from "./page";
 import type { Tag } from "./tag";
 
+export const problemStatuses = [
+  "DRAFT",
+  "PENDING_REVIEW",
+  "PUBLISHED",
+  "REJECTED",
+  "DISABLED",
+] as const;
+
+export type ProblemStatus = (typeof problemStatuses)[number];
+
 export type Problem = {
   id: number;
   title: string;
@@ -15,7 +25,7 @@ export type Problem = {
   acceptedSubmissionCount: number;
   judgedSubmissionCount: number;
   acceptanceRate: number | null;
-  enabled: boolean;
+  status: ProblemStatus;
   createdAt: string;
   updatedAt: string;
 };
@@ -34,7 +44,11 @@ export type ProblemDetail = {
   memoryLimitMb: number;
   spjEnabled?: boolean;
   spjSource?: string;
-  enabled: boolean;
+  status: ProblemStatus;
+  reviewNote?: string;
+  acceptedSubmissionCount: number;
+  judgedSubmissionCount: number;
+  acceptanceRate: number | null;
   createdAt: string;
   updatedAt: string;
   testCases: TestCase[];

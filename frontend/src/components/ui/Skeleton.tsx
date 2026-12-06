@@ -212,7 +212,7 @@ export function PageSkeleton({
             <SkeletonBlock className="skeleton--control" />
             <SkeletonBlock className="skeleton--control skeleton--button" />
           </div>
-          <SkeletonTable columns={page === "admin-users" ? 6 : 7} rows={7} />
+          <SkeletonTable columns={6} rows={7} />
         </>
       )}
       {page === "admin-form" && (
@@ -238,8 +238,8 @@ export function PageSkeleton({
           </div>
         </>
       )}
-      {page === "admin-test-cases" && (
-        bodyOnly ? (
+      {page === "admin-test-cases" &&
+        (bodyOnly ? (
           <SkeletonTable columns={6} rows={7} />
         ) : (
           <>
@@ -254,8 +254,7 @@ export function PageSkeleton({
             </div>
             <SkeletonTable columns={6} rows={7} />
           </>
-        )
-      )}
+        ))}
       {page === "auth" && (
         <div className="page-skeleton__auth-card">
           <SkeletonBlock className="skeleton--heading" />

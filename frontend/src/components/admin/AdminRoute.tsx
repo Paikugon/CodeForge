@@ -1,5 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
+import {
+  Link,
+  matchPath,
+  Navigate,
+  Outlet,
+  useLocation,
+} from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../../context/AuthContext";
 import { getMyProfile } from "../../api/users";
@@ -47,7 +53,10 @@ export default function AdminRoute() {
     );
   if (query.data.mustChangePassword)
     return <Navigate to="/profile?tab=security" replace />;
-  if (!["ADMIN", "PROBLEM_MANAGER"].includes(query.data.role ?? ""))
+  if (
+    matchPath("/admin/users", location.pathname) &&
+    query.data.role !== "ADMIN"
+  )
     return (
       <section className="live-admin admin-state">
         <h1>{t("forbidden")}</h1>

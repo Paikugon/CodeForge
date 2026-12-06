@@ -11,7 +11,12 @@ export type TestCaseSummary = {
   outputCharacters: number;
   updatedAt: string;
 };
-export type TestCaseStatus = { synced: boolean; totalTestCases: number };
+export type TestCaseStatus = {
+  synced: boolean;
+  totalTestCases: number;
+  syncStatus: "PENDING" | "SYNCED" | "FAILED";
+  lastSyncAt: string | null;
+};
 export type ImportCase = {
   name: string;
   inputBytes: number;
@@ -31,10 +36,17 @@ export function getAdminProblem(id: string, signal?: AbortSignal) {
     { signal },
   );
 }
-export function setProblemVisibility(ids: number[], enabled: boolean) {
-  return apiRequest<void>("/api/problems/batch-visibility", {
-    method: "PATCH",
-    body: JSON.stringify({ ids, enabled }),
+export type ProblemReviewAction =
+  | { type: "submit-review" | "approve" }
+  | { type: "reject"; reviewNote: string };
+
+export function reviewProblem(id: number, action: ProblemReviewAction) {
+  return apiRequest<void>(`/api/problems/${id}/${action.type}`, {
+    method: "POST",
+    body:
+      action.type === "reject"
+        ? JSON.stringify({ reviewNote: action.reviewNote })
+        : undefined,
   });
 }
 const base = (id: string) =>

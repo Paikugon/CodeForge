@@ -14,12 +14,18 @@ export type ApiErrorPayload = {
 export class ApiError extends Error {
   readonly status: number;
   readonly payload?: ApiErrorPayload;
+  readonly retryAfterSeconds?: number;
 
-  constructor(status: number, payload?: ApiErrorPayload) {
+  constructor(
+    status: number,
+    payload?: ApiErrorPayload,
+    retryAfterSeconds?: number,
+  ) {
     super(payload?.message || payload?.error || `HTTP ${status}`);
     this.name = "ApiError";
     this.status = status;
     this.payload = payload;
+    this.retryAfterSeconds = retryAfterSeconds;
   }
 }
 
@@ -107,7 +113,14 @@ export async function apiRequest<T>(
       );
     }
 
-    throw new ApiError(response.status, payload);
+    const retryAfter = Number(response.headers.get("Retry-After"));
+    throw new ApiError(
+      response.status,
+      payload,
+      Number.isSafeInteger(retryAfter) && retryAfter > 0
+        ? retryAfter
+        : undefined,
+    );
   }
 
   if (response.status === 204) {

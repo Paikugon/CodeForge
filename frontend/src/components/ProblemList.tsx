@@ -39,6 +39,7 @@ export default function ProblemList() {
         {
           page,
           size,
+          status: "PUBLISHED",
           difficulty: difficulty || undefined,
           tagIds,
         },

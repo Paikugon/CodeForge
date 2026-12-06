@@ -13,11 +13,20 @@ import {
   updateProblem,
   type ProblemRequest,
 } from "../../api/problems";
-import { getAdminProblem } from "../../api/admin";
+import {
+  getAdminProblem,
+  reviewProblem,
+  type ProblemReviewAction,
+} from "../../api/admin";
 import { getTags } from "../../api/tags";
-import { AdminError, FileTextField } from "../../components/admin/AdminUi";
+import {
+  AdminError,
+  ConfirmDialog,
+  FileTextField,
+} from "../../components/admin/AdminUi";
 import { PageSkeleton, SkeletonBlock } from "../../components/ui/Skeleton";
 import type { ProblemDetail } from "../../types/problem";
+import { useAuth } from "../../context/AuthContext";
 import { validAdminId } from "../../utils/adminFiles";
 
 import AdminTestCasesPage from "./AdminTestCasesPage";
@@ -26,6 +35,17 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
   const { t } = useTranslation("admin");
   const client = useQueryClient();
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const isOwner = !!user && user.username === problem?.createdBy;
+  const isAdmin = user?.role === "ADMIN";
+  const canManage = isAdmin || user?.role === "PROBLEM_MANAGER";
+  const isDraft = problem?.status === "DRAFT" || problem?.status === "REJECTED";
+  const canEdit = !problem || canManage || (isOwner && isDraft);
+  const canReview =
+    canManage && (isAdmin || !isOwner) && problem?.status === "PENDING_REVIEW";
+  const [reviewAction, setReviewAction] =
+    useState<ProblemReviewAction["type"]>();
+  const [reviewNote, setReviewNote] = useState("");
   const tabs = ["general", "statement", "judging", "test-cases"] as const;
   type EditorTab = (typeof tabs)[number];
   const [search, setSearch] = useSearchParams();
@@ -56,7 +76,6 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
   const [difficulty, setDifficulty] = useState(problem?.difficulty ?? "EASY");
   const [time, setTime] = useState(String(problem?.timeLimitMs ?? 1000));
   const [memory, setMemory] = useState(String(problem?.memoryLimitMb ?? 256));
-  const [enabled, setEnabled] = useState(problem?.enabled ?? false);
   const [spj, setSpj] = useState(problem?.spjEnabled ?? false);
   const [source, setSource] = useState(problem?.spjSource ?? "");
   const [tagIds, setTagIds] = useState<number[]>(
@@ -98,7 +117,27 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
         });
     },
   });
-  const pending = mutation.isPending || reading > 0;
+  const review = useMutation({
+    mutationFn: (action: ProblemReviewAction) =>
+      reviewProblem(problem!.id, action),
+    onSuccess: async () => {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ["admin"] }),
+        client.invalidateQueries({ queryKey: ["problems"] }),
+        client.invalidateQueries({ queryKey: ["problem"] }),
+        client.invalidateQueries({ queryKey: ["profile"] }),
+      ]);
+      setReviewAction(undefined);
+      setSaved(true);
+    },
+  });
+  const pending = mutation.isPending || review.isPending || reading > 0;
+  const fieldsDisabled = pending || !canEdit;
+  const startReview = (action: ProblemReviewAction["type"]) => {
+    review.reset();
+    setReviewNote("");
+    setReviewAction(action);
+  };
   return (
     <div className="admin-editor">
       <div
@@ -144,13 +183,95 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
           </button>
         ))}
       </div>
+      {problem && (
+        <>
+          <div className="admin-status">
+            <span className="badge">{t(`statuses.${problem.status}`)}</span>
+            {isOwner && isDraft && (
+              <button
+                type="button"
+                className="button"
+                disabled={pending}
+                onClick={() => startReview("submit-review")}
+              >
+                {t("review.submit-review")}
+              </button>
+            )}
+            {(canReview ||
+              (isAdmin && isOwner && problem.status === "DRAFT")) && (
+              <button
+                type="button"
+                className="button primary"
+                disabled={pending}
+                onClick={() => startReview("approve")}
+              >
+                {t("review.approve")}
+              </button>
+            )}
+            {canReview && (
+              <button
+                type="button"
+                className="button danger"
+                disabled={pending}
+                onClick={() => startReview("reject")}
+              >
+                {t("review.reject")}
+              </button>
+            )}
+          </div>
+          {problem.reviewNote && (
+            <p className="admin-note" style={{ whiteSpace: "pre-wrap" }}>
+              <strong>{t("review.note")}</strong>
+              <br />
+              {problem.reviewNote}
+            </p>
+          )}
+        </>
+      )}
+      {reviewAction && (
+        <ConfirmDialog
+          title={t(`review.${reviewAction}`)}
+          pending={review.isPending}
+          confirmTone={reviewAction === "reject" ? "danger" : "primary"}
+          confirmDisabled={reviewAction === "reject" && !reviewNote.trim()}
+          onCancel={() => setReviewAction(undefined)}
+          onConfirm={() =>
+            review.mutate(
+              reviewAction === "reject"
+                ? { type: "reject", reviewNote: reviewNote.trim() }
+                : { type: reviewAction },
+            )
+          }
+        >
+          {reviewAction === "reject" ? (
+            <label>
+              {t("review.note")}
+              <textarea
+                rows={4}
+                maxLength={2000}
+                disabled={review.isPending}
+                value={reviewNote}
+                onChange={(event) => setReviewNote(event.target.value)}
+              />
+            </label>
+          ) : (
+            <p>{t("review.savedVersion")}</p>
+          )}
+          {review.isError && <AdminError error={review.error} />}
+        </ConfirmDialog>
+      )}
+      {saved && (
+        <div className="toast" role="status" aria-live="polite">
+          {t("saved")}
+        </div>
+      )}
       <form
         className="admin-form"
         hidden={activeTab === "test-cases"}
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
-          if (pending) return;
+          if (fieldsDisabled) return;
           const timeLimitMs = Number(time),
             memoryLimitMb = Number(memory);
           const reject = (tab: typeof activeTab, field: string) => {
@@ -208,7 +329,6 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
             memoryLimitMb,
             spjEnabled: spj,
             spjSource: spj ? source : null,
-            enabled,
             tagIds,
           });
         }}
@@ -229,7 +349,7 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
                 required
                 maxLength={255}
                 value={title}
-                disabled={pending}
+                disabled={fieldsDisabled}
                 onChange={(event) => setTitle(event.target.value)}
                 onBlur={() => {
                   if (!problem && !slug)
@@ -253,7 +373,7 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
                 maxLength={255}
                 pattern="[a-z0-9]+(-[a-z0-9]+)*"
                 value={slug}
-                disabled={pending}
+                disabled={fieldsDisabled}
                 onChange={(event) => setSlug(event.target.value)}
               />
             </label>
@@ -261,7 +381,7 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
               {t("difficulty")}
               <select
                 value={difficulty}
-                disabled={pending}
+                disabled={fieldsDisabled}
                 onChange={(event) =>
                   setDifficulty(
                     event.target.value as ProblemDetail["difficulty"],
@@ -276,7 +396,7 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
               </select>
             </label>
           </div>
-          <fieldset disabled={pending}>
+          <fieldset disabled={fieldsDisabled}>
             <legend>{t("tags")}</legend>
             {tags.isPending ? (
               <span role="status" aria-label={t("loadingTags")}>
@@ -311,15 +431,6 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
               <p>{t("noTags")}</p>
             )}
           </fieldset>
-          <label className="admin-check">
-            <input
-              type="checkbox"
-              checked={enabled}
-              disabled={pending}
-              onChange={(event) => setEnabled(event.target.checked)}
-            />
-            {t("enabled")}
-          </label>
         </div>
         <div
           className="admin-form-panel"
@@ -336,7 +447,7 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
             onChange={setDescription}
             maxBytes={400_000}
             maxCharacters={100_000}
-            disabled={mutation.isPending}
+            disabled={fieldsDisabled}
             onBusyChange={(busy) =>
               setReading((value) => value + (busy ? 1 : -1))
             }
@@ -360,7 +471,7 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
                 max={30000}
                 step={1}
                 value={time}
-                disabled={pending}
+                disabled={fieldsDisabled}
                 onChange={(event) => setTime(event.target.value)}
               />
             </label>
@@ -374,7 +485,7 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
                 max={1024}
                 step={1}
                 value={memory}
-                disabled={pending}
+                disabled={fieldsDisabled}
                 onChange={(event) => setMemory(event.target.value)}
               />
             </label>
@@ -383,7 +494,7 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
             <input
               type="checkbox"
               checked={spj}
-              disabled={pending}
+              disabled={fieldsDisabled}
               onChange={(event) => setSpj(event.target.checked)}
             />
             {t("spj")}
@@ -397,7 +508,7 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
               onChange={setSource}
               maxBytes={262_144}
               maxCharacters={65_536}
-              disabled={mutation.isPending}
+              disabled={fieldsDisabled}
               onBusyChange={(busy) =>
                 setReading((value) => value + (busy ? 1 : -1))
               }
@@ -410,20 +521,17 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
           </p>
         )}
         {mutation.isError && <AdminError error={mutation.error} />}
-        {saved && (
-          <div className="toast" role="status" aria-live="polite">
-            {t("saved")}
+        {canEdit && (
+          <div className="admin-actions admin-form-footer">
+            <button
+              className="button primary"
+              type="submit"
+              disabled={fieldsDisabled || tags.isPending || tags.isError}
+            >
+              {t(mutation.isPending ? "saving" : "save")}
+            </button>
           </div>
         )}
-        <div className="admin-actions admin-form-footer">
-          <button
-            className="button primary"
-            type="submit"
-            disabled={pending || tags.isPending || tags.isError}
-          >
-            {t(mutation.isPending ? "saving" : "save")}
-          </button>
-        </div>
       </form>
       <div
         className="admin-form-panel"

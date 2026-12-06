@@ -3,17 +3,20 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Plus, RefreshCw } from "lucide-react";
-import { deleteProblem, getProblems } from "../../api/problems";
-import { setProblemVisibility } from "../../api/admin";
+import {
+  deleteProblem,
+  getAuthoredProblems,
+  getProblems,
+} from "../../api/problems";
+import { useAuth } from "../../context/AuthContext";
 import Table from "../../components/ui/Table";
 import { SkeletonTable } from "../../components/ui/Skeleton";
 import {
   AdminError,
   AdminPagination,
   ConfirmDialog,
-  FloatingSelection,
 } from "../../components/admin/AdminUi";
-import type { Problem } from "../../types/problem";
+import { problemStatuses, type Problem } from "../../types/problem";
 
 export default function AdminProblemsPage() {
   const { t } = useTranslation("admin");
@@ -28,26 +31,26 @@ export default function AdminProblemsPage() {
   const difficulty = ["EASY", "MEDIUM", "HARD"].includes(difficultyValue ?? "")
     ? (difficultyValue as Problem["difficulty"])
     : undefined;
-  const enabled =
-    search.get("enabled") === "true"
-      ? true
-      : search.get("enabled") === "false"
-        ? false
-        : undefined;
-  const [selected, setSelected] = useState<number[]>([]);
+  const status = problemStatuses.find(
+    (value) => value === search.get("status"),
+  );
+  const { user } = useAuth();
+  const canManage = user?.role === "ADMIN" || user?.role === "PROBLEM_MANAGER";
+  const authored = !canManage || search.get("scope") === "authored";
+  const title = authored ? t("authoredProblems") : t("title");
   const [deleting, setDeleting] = useState<Problem | null>(null);
   const [saved, setSaved] = useState(false);
   const query = useQuery({
-    queryKey: ["admin", "problems", { page, difficulty, enabled }],
+    queryKey: ["admin", "problems", { page, difficulty, status, authored }],
     queryFn: ({ signal }) =>
-      getProblems({ page, size: 20, difficulty, enabled }, signal),
+      (authored ? getAuthoredProblems : getProblems)(
+        { page, size: 20, difficulty, status },
+        signal,
+      ),
     retry: false,
     staleTime: 30_000,
     refetchOnWindowFocus: false,
   });
-  useEffect(() => {
-    setSelected([]);
-  }, [page, difficulty, enabled]);
   useEffect(() => {
     if (!saved) {
       return;
@@ -57,7 +60,6 @@ export default function AdminProblemsPage() {
     return () => window.clearTimeout(timeout);
   }, [saved]);
   const refresh = async () => {
-    setSelected([]);
     await Promise.all([
       client.invalidateQueries({ queryKey: ["admin"] }),
       client.invalidateQueries({ queryKey: ["problems"] }),
@@ -65,15 +67,6 @@ export default function AdminProblemsPage() {
       client.invalidateQueries({ queryKey: ["profile"] }),
     ]);
   };
-  const visibility = useMutation({
-    mutationFn: ({ ids, enabled }: { ids: number[]; enabled: boolean }) =>
-      setProblemVisibility(ids, enabled),
-    retry: false,
-    onSuccess: async () => {
-      setSaved(true);
-      await refresh();
-    },
-  });
   const remove = useMutation({
     mutationFn: deleteProblem,
     retry: false,
@@ -83,16 +76,13 @@ export default function AdminProblemsPage() {
       await refresh();
     },
   });
-  const pending = visibility.isPending || remove.isPending;
+  const pending = remove.isPending;
   const rows = query.data?.content ?? [];
 
   return (
-    <section
-      className="live-admin admin-selectable"
-      aria-labelledby="admin-title"
-    >
+    <section className="live-admin" aria-labelledby="admin-title">
       <div className="admin-heading">
-        <h1 id="admin-title">{t("title")}</h1>
+        <h1 id="admin-title">{title}</h1>
         <div className="admin-actions">
           <button
             className="button"
@@ -110,13 +100,13 @@ export default function AdminProblemsPage() {
         </div>
       </div>
       <form
-        key={`${difficulty}:${enabled}`}
+        key={`${difficulty}:${status}:${authored}`}
         className="admin-filters"
         onSubmit={(event) => {
           event.preventDefault();
           const values = new FormData(event.currentTarget);
           const next = new URLSearchParams();
-          for (const key of ["difficulty", "enabled"]) {
+          for (const key of ["difficulty", "status", "scope"]) {
             const value = String(values.get(key) ?? "");
             if (value) next.set(key, value);
           }
@@ -134,15 +124,24 @@ export default function AdminProblemsPage() {
             ))}
           </select>
         </label>
+        {canManage && (
+          <label>
+            {t("problemScope")}
+            <select name="scope" defaultValue={authored ? "authored" : ""}>
+              <option value="">{t("allProblems")}</option>
+              <option value="authored">{t("authoredProblems")}</option>
+            </select>
+          </label>
+        )}
         <label>
-          {t("visibility")}
-          <select
-            name="enabled"
-            defaultValue={enabled === undefined ? "" : String(enabled)}
-          >
+          {t("problemStatus")}
+          <select name="status" defaultValue={status ?? ""}>
             <option value="">{t("all")}</option>
-            <option value="true">{t("enabled")}</option>
-            <option value="false">{t("disabled")}</option>
+            {problemStatuses.map((value) => (
+              <option key={value} value={value}>
+                {t(`statuses.${value}`)}
+              </option>
+            ))}
           </select>
         </label>
         <button className="button primary" type="submit" disabled={pending}>
@@ -157,36 +156,13 @@ export default function AdminProblemsPage() {
       {query.isError && (
         <AdminError error={query.error} retry={() => void query.refetch()} />
       )}
-      {visibility.isError && <AdminError error={visibility.error} />}
       {remove.isError && !deleting && <AdminError error={remove.error} />}
-      <FloatingSelection
-        count={selected.length}
-        disabled={pending}
-        onClear={() => setSelected([])}
-      >
-        <button
-          type="button"
-          className="button"
-          disabled={pending}
-          onClick={() => visibility.mutate({ ids: selected, enabled: true })}
-        >
-          {t("show")}
-        </button>
-        <button
-          type="button"
-          className="button"
-          disabled={pending}
-          onClick={() => visibility.mutate({ ids: selected, enabled: false })}
-        >
-          {t("hide")}
-        </button>
-      </FloatingSelection>
       {query.isPending ? (
-        <SkeletonTable columns={7} rows={7} label={t("loading")} />
+        <SkeletonTable columns={6} rows={7} label={t("loading")} />
       ) : (
         query.data && (
           <Table
-            label={t("title")}
+            label={title}
             className="admin-problem-table"
             footer={
               <AdminPagination
@@ -203,55 +179,24 @@ export default function AdminProblemsPage() {
           >
             <thead>
               <tr>
-                <th>
-                  <input
-                    type="checkbox"
-                    aria-label={t("selectAll")}
-                    disabled={!rows.length || pending || query.isFetching}
-                    checked={
-                      rows.length > 0 &&
-                      rows.every((row) => selected.includes(row.id))
-                    }
-                    onChange={(event) =>
-                      setSelected(
-                        event.target.checked ? rows.map((row) => row.id) : [],
-                      )
-                    }
-                  />
-                </th>
                 <th scope="col">{t("id")}</th>
                 <th scope="col">{t("name")}</th>
                 <th scope="col">{t("createdBy")}</th>
                 <th scope="col">{t("difficulty")}</th>
-                <th scope="col">{t("visibility")}</th>
+                <th scope="col">{t("problemStatus")}</th>
                 <th scope="col">{t("actions")}</th>
               </tr>
             </thead>
             <tbody>
               {!rows.length ? (
                 <tr>
-                  <td colSpan={7} className="admin-empty">
+                  <td colSpan={6} className="admin-empty">
                     {t("empty")}
                   </td>
                 </tr>
               ) : (
                 rows.map((problem) => (
                   <tr key={problem.id}>
-                    <td>
-                      <input
-                        type="checkbox"
-                        aria-label={t("selectRow", { id: problem.id })}
-                        disabled={pending || query.isFetching}
-                        checked={selected.includes(problem.id)}
-                        onChange={(event) =>
-                          setSelected((values) =>
-                            event.target.checked
-                              ? [...values, problem.id]
-                              : values.filter((id) => id !== problem.id),
-                          )
-                        }
-                      />
-                    </td>
                     <td>#{problem.id}</td>
                     <td>
                       <Link
@@ -280,9 +225,9 @@ export default function AdminProblemsPage() {
                     </td>
                     <td>
                       <span
-                        className={`badge ${problem.enabled ? "active" : "disabled"}`}
+                        className={`badge ${problem.status === "PUBLISHED" ? "active" : "pending"}`}
                       >
-                        {t(problem.enabled ? "enabled" : "disabled")}
+                        {t(`statuses.${problem.status}`)}
                       </span>
                     </td>
                     <td>
@@ -291,7 +236,7 @@ export default function AdminProblemsPage() {
                           to={`/admin/problems/${problem.id}`}
                           className="button"
                         >
-                          {t("edit")}
+                          {t("openProblem")}
                         </Link>
                         <Link
                           to={`/admin/problems/${problem.id}/test-cases`}
@@ -299,17 +244,19 @@ export default function AdminProblemsPage() {
                         >
                           {t("testCases")}
                         </Link>
-                        <button
-                          type="button"
-                          className="button danger"
-                          disabled={pending}
-                          onClick={() => {
-                            remove.reset();
-                            setDeleting(problem);
-                          }}
-                        >
-                          {t("remove")}
-                        </button>
+                        {canManage && (
+                          <button
+                            type="button"
+                            className="button danger"
+                            disabled={pending}
+                            onClick={() => {
+                              remove.reset();
+                              setDeleting(problem);
+                            }}
+                          >
+                            {t("remove")}
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
