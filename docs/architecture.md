@@ -1,379 +1,105 @@
-# CodeForge — System Architecture
+# CodeForge System Architecture
 
-> **Status:** Current repository implementation snapshot
-> **Scope:** Repository architecture, runtime flows, integration contracts, and known limitations.
-> **Source:** Backend source, migrations, configuration, and repository structure. Planned
-> features are not described as implemented.
+CodeForge is an online judge for programming practice. Its React frontend calls a Java 21 Spring Boot API. PostgreSQL stores accounts, problems, test cases, and submissions. The backend coordinates execution through QingDaoU Judge Server and supplies test cases through a shared filesystem.
 
-## 1. Overview and implementation status
-
-CodeForge is an Online Judge application for managing programming problems, executing code and evaluating submissions. The **implemented runtime** is a Java 21 / Spring Boot backend backed by PostgreSQL and integrated with an external Judge Server. The repository has a full-stack layout, but the current implementation is backend-only: frontend and standalone worker applications are **not implemented** in the inspected repository snapshot.
-
-| Component | Responsibility | Current status |
-| --- | --- | --- |
-| Spring Boot API | HTTP endpoints, validation, application logic, persistence and orchestration | Implemented |
-| PostgreSQL | Problems, test cases, submissions and user accounts | Implemented schema via Flyway |
-| External Judge Server | Compile/execute code and evaluate against test cases | Integrated through HTTP |
-| Shared test-case storage | Materialize database test cases in Judge Server file format | Implemented |
-| Authentication | User registration and BCrypt password storage | Partially implemented; no login/token issuance |
-| Authorization | Route-level access control | Not implemented; routes are currently public |
-| Frontend | User-facing web application | Placeholder only |
-| Standalone worker | Separate background judging process | Placeholder only; judging currently runs in backend |
-
-## 2. High-level architecture
+## System overview
 
 ```mermaid
-flowchart TB
-    Client[HTTP Client / Future Frontend]
-    subgraph Backend[Spring Boot API — port 8081]
-        Controller[REST Controllers]
-        Service[Feature Services]
-        Repository[Spring Data JPA Repositories]
-        JudgeClient[Judge Integration Client]
-        Sync[Test-Case Sync Service]
-        Executor[In-process Async Judge Executor]
-        Controller --> Service
-        Service --> Repository
-        Service --> Sync
-        Service --> Executor
-        Executor --> JudgeClient
-    end
-    DB[(PostgreSQL)]
-    Storage[(Shared Test-Case Filesystem)]
-    Judge[External Judge Server]
-    Client -->|HTTP / JSON| Controller
-    Repository --> DB
-    Sync --> Storage
-    JudgeClient -->|HTTP POST /judge| Judge
-    Judge -.->|Reads synchronized test cases| Storage
+flowchart TD
+    Browser["React + TypeScript frontend"]
+    API["Spring Boot API"]
+    Executor["Judge executor in the backend"]
+    DB[("PostgreSQL")]
+    Files[("Test case snapshots on the host")]
+    Judge["QingDaoU Judge Server"]
+
+    Browser -->|"/api over HTTP"| API
+    API -->|"Read and write application data"| DB
+    API -->|"Queue submissions"| Executor
+    Executor -->|"Read and update submissions"| DB
+    API -->|"Write test case snapshots"| Files
+    API -->|"Run code with inline input"| Judge
+    Executor -->|"Judge code with a snapshot ID"| Judge
+    Judge -->|"Read-only /test_case mount"| Files
 ```
 
-The Spring Boot application is the orchestration boundary. It handles API requests and writes database state. The external Judge Server performs code execution; the backend does not execute untrusted submissions directly. The storage volume must be accessible wherever the Judge Server expects its test cases.
-
-**Deployment note:** `infra/compose.yml` in the inspected snapshot provisions PostgreSQL only. The diagram describes runtime dependencies, not a claim that the complete stack is provisioned by this Compose file.
-
-## 3. Technologies and repository organization
-
-### 3.1 Technology stack
-
-| Area | Technology / approach |
+| Directory | Responsibility |
 | --- | --- |
-| Runtime | Java 21, Spring Boot (source snapshot lists 4.0.8) | 
-| HTTP and validation | Spring Web MVC, JSON, Jakarta Bean Validation |
-| Persistence | Spring Data JPA / Hibernate, PostgreSQL |
-| Schema migration | Flyway; `ddl-auto=validate` |
-| Security foundation | Spring Security; BCrypt password encoding |
-| Judge communication | Spring `RestClient` |
-| Background processing | Spring `@Async` and configured `judgeExecutor` |
-| Development and testing | Maven, H2 for tests, Spring Boot test starters |
+| `frontend/` | React and TypeScript UI. React Router handles navigation, TanStack Query manages API data, and i18next provides Vietnamese and English text. Vite proxies `/api` during local development. |
+| `backend/` | REST controllers, Spring Security, domain services, JPA repositories, the Judge Server HTTP client, and the in-process judging executor. Backend packages follow features such as `problem`, `testcase`, `submission`, and `user`. |
+| `infra/` | PostgreSQL Compose configuration for local development. |
+| `worker/` | Reserved for a separate worker. Submission judging currently runs inside the Spring Boot process. |
+| `docs/` | Architecture, Judge Server setup, and problem review documentation. |
 
-### 3.2 Repository map
+## Data and state
 
-```text
-CodeForge/
-├── backend/
-│   ├── src/main/java/com/codeforge/backend/
-│   │   ├── auth/          # Registration
-│   │   ├── user/          # Users and roles
-│   │   ├── problem/       # Problem CRUD and code runs
-│   │   ├── testcase/      # Test-case CRUD and sync events
-│   │   ├── submission/    # Submission persistence and judging
-│   │   ├── judge/         # Judge protocol and test-case storage
-│   │   ├── security/      # Spring Security configuration
-│   │   ├── config/        # Async executor configuration
-│   │   └── common/        # Shared errors and pagination
-│   ├── src/main/resources/db/migration/
-│   ├── src/main/resources/judge/
-│   └── src/test/
-├── frontend/              # Placeholder in inspected snapshot
-├── worker/                # Placeholder in inspected snapshot
-├── infra/compose.yml      # Local PostgreSQL
-└── state/                 # No tracked implementation in snapshot
-```
-
-The backend uses **package-by-feature** organization; within each feature, controller, DTO, service, repository and model classes are grouped together. Shared technical concerns are placed in `common`, `config` and `security`.
-
-## 4. Backend design
-
-### 4.1 Logical layers
-
-```mermaid
-flowchart LR
-    C[Controller + Request DTO] --> S[Feature Service]
-    S --> R[JPA Repository]
-    R --> DB[(PostgreSQL)]
-    S --> I[External Integration]
-    I --> J[Judge Server / File Storage]
-```
-
-- **Controllers:** Parse HTTP input, run validation and delegate to services; return response DTOs or paginated results.
-- **Services:** Implement domain behavior, transaction boundaries and cross-component orchestration.
-- **Repositories:** Manage database access using Spring Data JPA.
-- **Integrations:** Translate application requests into Judge Server protocol calls or judge-compatible test-case files.
-- **Common infrastructure:** Centralize error responses and pagination validation.
-
-The `TestCase.problemId` and `Submission.problemId` Java fields are scalar foreign-key identifiers rather than JPA entity associations. Database foreign keys still enforce referential integrity.
-
-### 4.2 Feature responsibilities
-
-| Feature | Main responsibility |
-| --- | --- |
-| `problem` | Create/list/read problems and run code on user-supplied input |
-| `testcase` | CRUD test cases; emit change events for synchronization |
-| `submission` | Persist submissions; queue background judging; read results |
-| `judge` | Judge Server client, language configs, verdict mapping, test-case storage |
-| `auth`, `user` | Registration, user records, BCrypt hashing and role persistence |
-| `security` | Current stateless security baseline; route protections not yet present |
-
-## 5. Data architecture
-
-Flyway migrations **V1–V7** are the schema source in the inspected snapshot. Hibernate validates schema rather than creating/updating it at runtime.
+Flyway migrations under `backend/src/main/resources/db/migration/` define the PostgreSQL schema. Hibernate validates the schema on startup. The optional `dev-seed` profile adds development fixtures through Flyway.
 
 ```mermaid
 erDiagram
-    PROBLEMS ||--o{ TEST_CASES : has
+    USERS o|--o{ PROBLEMS : authors
+    USERS o|--o{ SUBMISSIONS : submits
+    PROBLEMS ||--o{ TEST_CASES : contains
     PROBLEMS ||--o{ SUBMISSIONS : receives
-    PROBLEMS {
-        bigint id PK
-        varchar title
-        varchar slug UK
-        text description
-        int time_limit_ms
-        int memory_limit_mb
-    }
-    TEST_CASES {
-        bigint id PK
-        bigint problem_id FK
-        text input
-        text expected_output
-        boolean is_sample
-        int order_index
-    }
-    SUBMISSIONS {
-        bigint id PK
-        bigint problem_id FK
-        varchar language
-        text source_code
-        varchar status
-        varchar verdict
-    }
-    USERS {
-        bigint id PK
-        varchar username UK
-        varchar email UK
-        varchar password_hash
-        varchar role
-    }
+    PROBLEMS ||--o{ PROBLEM_TAGS : has
+    TAGS ||--o{ PROBLEM_TAGS : labels
 ```
 
-The diagram shows core fields rather than every column. The database also stores timestamps and submission execution diagnostics, including passed/total test-case counts and failed-case details. Users currently have **no established submission relation** in the inspected schema.
+- **Problem state** tracks authoring and publication with `DRAFT`, `PENDING_REVIEW`, `REJECTED`, `PUBLISHED`, and `DISABLED`. The current API provides transitions for review and publication. `DISABLED` is represented in the schema and status filters. Disable and restore operations are still pending. Problems also store the active test case directory and active Special Judge source.
+- **Test case sync state** tracks filesystem preparation with `PENDING`, `SYNCED`, and `FAILED`, plus the timestamp of the latest attempt.
+- **Submission state** tracks processing with `PENDING`, `JUDGING`, `COMPLETED`, and `FAILED`. A verdict such as `AC`, `WA`, `TLE`, `MLE`, `RE`, `CE`, or `SE` describes the evaluation outcome. Submissions store diagnostics and the snapshot ID selected when judging starts.
 
-### State and verdicts
+## Problem authoring and test case snapshots
 
-- A new submission is persisted as `PENDING`.
-- Background judging moves it to `JUDGING`, then `COMPLETED` or `FAILED`.
-- Verdicts include `AC`, `WA`, `TLE`, `MLE`, `RE`, `CE` and `SE`.
+An authenticated user creates a draft and adds at least one test case before submitting it for review. Rejection records a reason and lets the author revise and resubmit. Approval writes a test case snapshot before publishing the problem. The public practice list shows published problems. See the [problem review guide](problem-review.en.md).
 
-**Important distinction:** `status` describes processing lifecycle, while `verdict` describes the evaluation outcome.
+Test case mutations persist in PostgreSQL. For published problems, an after-commit listener triggers synchronization. Changes to Special Judge configuration also mark the problem for synchronization. The snapshot service writes the input and output files and the Judge Server's `info` file under a fresh `codeforge_<problemId>_<UUID>` directory. It updates the active directory and Special Judge source after the files are written.
 
-## 6. Core runtime workflows
+A failed sync can leave database edits pending while the previous active snapshot continues to serve submissions. For a published problem, its author or a problem manager or admin can retry through the test case API. Managers and admins can also sync unpublished problems. A manual retry during the cooldown returns HTTP `429` with `Retry-After`. An I/O failure during approval returns HTTP `503` and rolls back publication and the sync attempt metadata. The reviewer can retry approval. Cleanup preserves a snapshot while it is active or while a submission in a state other than `COMPLETED` still references it.
 
-### 6.1 Submission judging (asynchronous)
+## Submission judging
 
 ```mermaid
 sequenceDiagram
-    participant C as Client
+    participant UI as Frontend
     participant API as Submission API
     participant DB as PostgreSQL
-    participant A as Async Judge
-    participant J as External Judge Server
-    C->>API: POST /api/submissions
-    API->>DB: Save submission (PENDING)
-    API-->>C: Return initial submission
-    API->>A: Schedule judging on judgeExecutor
-    A->>DB: Load submission and problem
-    alt Submission and problem found
-        A->>DB: Mark submission JUDGING
-        A->>J: Send judge request
-        J-->>A: Return execution result
-        alt Judging completed
-            A->>DB: Save verdict and metrics
-            A->>DB: Mark submission COMPLETED
-        else Error after judging starts
-            A->>DB: Save error and mark FAILED
-        end
-    else Submission or problem lookup fails
-        A->>A: Task fails before status update
-    end
-    C->>API: GET /api/submissions/{id}
-    API->>DB: Read current state
-    API-->>C: Return current submission result
+    participant Job as Backend judge executor
+    participant Judge as Judge Server
+
+    UI->>API: POST /api/submissions
+    API->>DB: Save submission as PENDING
+    API->>Job: Enqueue submission ID
+    API-->>UI: Return submission record
+    Job->>DB: Select active snapshot and save JUDGING
+    Job->>Judge: POST /judge with snapshot ID and execution limits
+    Judge-->>Job: Return execution result
+    Job->>DB: Save verdict or failure
+    UI->>API: Poll GET /api/submissions/{id} until terminal state
 ```
 
-The user-facing create request does not synchronously wait for final judging. The inspected executor has **2 core threads, 4 maximum threads and queue capacity 50**. These are configuration details that should be revisited when tuning throughput. The submission and problem lookups occur before the `try` block in `SubmissionJudgeService`; if either lookup fails, the task fails before it can mark the submission `FAILED`, so the submission may remain `PENDING`.
+The API requires an active snapshot when accepting a submission. When the queued job starts, it locks the problem row, selects the then-active snapshot, and records the directory ID with the `JUDGING` transition. This keeps an in-flight run tied to its selected files even if a newer snapshot becomes active. The executor has two core threads, a maximum of four threads, and room for 50 queued tasks. If the executor rejects a task, the API saves the submission as `FAILED`.
 
-The executor is bounded, but the source does not define or document an explicit queue-rejection policy. Queue saturation behavior requires runtime testing.
+For a one-off run, `POST /api/problems/{id}/run` sends user input inline and returns the Judge Server result within the request. This flow creates no submission record. Both execution paths support C++, Java, and Python. The backend authenticates to the Judge Server with the SHA-256 digest of the shared token in `X-Judge-Server-Token`.
 
-### Judge Server contract
+## Authentication and authorization
 
-The backend treats the external Judge Server as an HTTP integration boundary:
+Spring Security uses stateless bearer JWTs. Login issues a token and account passwords use BCrypt. The frontend attaches the token to API calls and routes users who must change their password to the password change screen. The backend enforces account status, password-change requirements, and permissions.
 
-- `JudgeClient` sends `POST /judge` requests using JSON.
-- Submission judging sends source code, a language configuration, execution limits,
-  the `codeforge_<problemId>` test-case directory identifier, and a flag to use
-  test cases.
-- One-off runs send one inline input test case instead of a synchronized directory.
-- Supported language identifiers are `cpp`, `java`, and `python`; their configurations
-  are loaded from `cpp20.json`, `java21.json`, and `python3.json`.
-- A `CompileError` response becomes a `CE` submission verdict. Other non-null judge
-  errors or malformed responses fail the judging operation.
-- Judge result codes are mapped to `WA`, `TLE`, `MLE`, `RE`, and `SE`; result code
-  `0` is treated as passed.
-- The client sends the SHA-256 hash of `judge.server.token` in the
-  `X-Judge-Server-Token` header.
-- Synchronized files use `<testCaseId>.in`, `<testCaseId>.out`, and an `info` file
-  under `judge.storage.path/codeforge_<problemId>`.
+- **Public access** includes published problem browsing, eligible one-off runs, and public submission metadata. Submission source code and failed test case details are restricted to the owner.
+- **Authenticated users** can submit solutions and manage their own drafts and rejected problems. Ownership and problem state also govern test case operations.
+- **Problem Managers and Admins** can manage problems and review pending problems for publication. Problem Managers cannot approve or reject their own problems. Admins can publish their own drafts and manage user accounts.
 
-The exact request and response DTO shapes remain defined by the Java records under
-`backend/src/main/java/com/codeforge/backend/judge/dto/` and by the external Judge
-Server implementation.
+## API conventions
 
-### 6.2 Test-case synchronization
+The API is grouped under `/api` by feature, including auth, problems, nested test cases, submissions, users, and tags. List endpoints use Spring Data pagination. The problems list defaults to 20 entries per page with a maximum of 100. Clients use structured error codes for localized messages, with field errors available for validation failures.
 
-```mermaid
-sequenceDiagram
-    participant C as Client
-    participant T as TestCase Service
-    participant DB as PostgreSQL
-    participant E as AFTER_COMMIT Listener
-    participant FS as Shared Filesystem
-    C->>T: Create / update / delete test case
-    T->>DB: Write within transaction
-    DB-->>T: Commit
-    T->>E: TestCasesChangedEvent
-    E->>DB: Read current problem test cases
-    E->>FS: Write .in, .out and info files
-    Note over DB,FS: Commit happens before filesystem sync
-```
+## Local deployment and operational boundaries
 
-Files are written beneath `judge.storage.path`, under a `codeforge_<problemId>` directory. The storage implementation uses temporary files and atomic replacement where supported.
-
-**Consistency boundary:** A synchronization failure is logged but does not undo the committed database change. Database and filesystem state may therefore diverge indefinitely because the current source does not establish an automatic retry, startup reconciliation, or manual resync mechanism. Since submissions depend on the synchronized test-case directory, stale filesystem state can affect later judging.
-
-### 6.3 Run code (one-off)
-
-`POST /api/problems/{id}/run` validates the problem and language, submits code with one user-provided input to the Judge Server, and returns the immediate run result. It does **not** create a persisted submission.
-
-### 6.4 Registration
-
-`POST /api/auth/register` validates and normalizes account data, checks username/email uniqueness, hashes passwords with BCrypt and stores users. Password hashes are not exposed in the user response. Login, token issuance and current-user retrieval are **not implemented** in the inspected snapshot.
-
-## 7. Security architecture — current state
-
-- Spring Security is configured as **stateless**.
-- CSRF, form login and HTTP Basic are disabled.
-- The configured password encoder is **BCrypt**; registration enforces BCrypt's 72-byte password input limit.
-- User roles `USER` and `ADMIN` exist in persistence.
-- **All HTTP routes are presently permitted.** Registration alone does not provide an authenticated session or effective authorization.
-- Under this configuration, submission lists and individual submission details are
-  globally readable, and submission creation is not associated with an authenticated user.
-- The Judge Server client sends the configured authentication token as a SHA-256 hash in the `X-Judge-Server-Token` header.
-
-**Planned / not yet implemented:** login, token generation and validation, identity extraction for requests, endpoint authorization and user-to-submission ownership. These should be documented as implemented only after source changes are verified.
-
-## 8. API and error conventions
-
-Main API groups in the inspected snapshot:
-
-| API group | Representative endpoints |
+| Component | Local setup |
 | --- | --- |
-| Health | `GET /api/health` |
-| Auth | `POST /api/auth/register` |
-| Problems | `POST /api/problems`, `GET /api/problems`, `GET /api/problems/{id}`, `GET /api/problems/me/solved` |
-| Run | `POST /api/problems/{id}/run` |
-| Test cases | Nested CRUD under `/api/problems/{problemId}/test-cases` |
-| Submissions | `POST /api/submissions`, `GET /api/submissions`, `GET /api/submissions/{id}`, `GET /api/submissions/me?verdict=AC` |
-| Users | `GET /api/users/me` (profile and submission statistics) |
+| Frontend | Vite typically serves port `5173` and proxies `/api` to Spring Boot. [Frontend README](../frontend/README.en.md) |
+| Backend | Spring Boot serves port `8081`. The bundled PostgreSQL container publishes port `5433` on loopback. [Backend README](../backend/README.en.md) |
+| Judge Server | The judge publishes host port `8080` on loopback and reads `data/codeforge/test_case` through its read-only `/test_case` mount. The backend writes to the same host directory using `JUDGE_STORAGE_PATH`. [Judge Server setup](judge-server.en.md) |
 
-List endpoints use Spring Data pagination and shared pagination validation. Problem list defaults to size 20 with a maximum of 100 in the inspected implementation.
-
-Centralized error handling uses an `ApiErrorResponse` structure with `timestamp`, `status`, `error`, `message`, `path` and optional `fieldErrors`. Unexpected errors are logged and returned as generic HTTP 500 responses. Complete parameter contracts are better maintained in OpenAPI or an API reference than duplicated here.
-
-## 9. Configuration and deployment
-
-The backend's `application.properties` configures the HTTP port (`8081`), datasource/environment overrides, JPA validation, pagination, Judge Server URL/token and test-case storage path. Language-specific judge configuration is held in `cpp20.json`, `java21.json` and `python3.json`.
-
-**Local environment detail requiring alignment:** The inspected `infra/compose.yml` exposes PostgreSQL on `127.0.0.1:5433`, while the backend datasource property defaults to `5432`. Local connection overrides must reconcile them.
-
-The Judge Server and shared storage must be set up independently of the PostgreSQL-only Compose file in this snapshot. Do not assume `docker compose up` under `infra/` launches the entire Online Judge stack.
-
-
-### 9.1 Judge Server Infrastructure
-
-CodeForge integrates with the open-source Judge Server
-from the QingDaoU OnlineJudge project.
-
-The Judge Server is deployed using Docker-based
-infrastructure based on QingDaoU's OnlineJudgeDeploy.
-
-This infrastructure is maintained separately from
-the main CodeForge repository.
-
-#### Responsibility Boundaries
-
-- **CodeForge:** REST APIs, database management,
-  business logic, submission orchestration,
-  and application security.
-- **QingDaoU Judge Server:** Sandboxed compilation
-  and execution, resource limits, and judging.
-- **OnlineJudgeDeploy:** Docker configuration,
-  Judge Server deployment, and runtime setup.
-
-The Judge Server is treated as an external service
-and communicates with the CodeForge backend via HTTP.
-
-#### Upstream Projects
-
-- https://github.com/QingDaoU/OnlineJudge
-- https://github.com/QingDaoU/OnlineJudgeDeploy
-
-
-## 10. Architectural decisions and trade-offs
-
-The table distinguishes **observed implementation choices** from **interpretations** of their benefits and costs. Rationale is proposed documentation, not a claim about the original author's intent.
-
-| Observed choice | Likely benefit / rationale | Trade-off |
-| --- | --- | --- |
-| Package-by-feature backend | Keeps feature logic easy to find and change | Requires consistent boundaries for shared utilities |
-| PostgreSQL with Flyway | Explicit, repeatable schema evolution | Migrations need version discipline |
-| Scalar FK fields in JPA models | Avoids implicit entity graph loading | Services perform related-entity lookups explicitly |
-| In-process `@Async` judging | Simple, quick response from submission API | Queue and running tasks depend on backend process lifecycle |
-| DB-to-filesystem test-case sync after commit | Keeps DB transaction separate from filesystem writes | Can produce temporary/persistent inconsistency on sync failure |
-| External Judge Server | Isolates execution responsibilities from core business API | Requires network access, compatible protocol and test-case storage |
-| Stateless Spring Security baseline | Supports a future token-based request model | Does not secure endpoints until authentication is implemented |
-
-## 11. Known limitations and risks
-
-These are current-state observations or design risks, **not** assertions that a failure has already occurred:
-
-1. **Unprotected APIs:** No active authentication/authorization enforcement yet.
-2. **Backend-local async tasks:** A process restart can interrupt ongoing work; startup recovery is not documented in the inspected source summary.
-3. **Executor capacity:** Queue saturation and rejection behavior require explicit testing/documentation.
-4. **Test-case synchronization:** Post-commit filesystem errors cannot roll back database writes; retry/reconciliation behavior is not established.
-5. **External runtime dependency:** Judge failures, timeouts and service unavailability affect evaluation reliability; concrete retry policy should be verified in implementation.
-6. **Incomplete presentation layer:** `frontend/` and `worker/` are placeholders, not operational services.
-7. **Limited automated coverage:** The inspected repository records a Spring context test but no documented feature-level API or judging tests.
-
-## 12. Documentation maintenance
-
-Update this document when the architectural shape changes, especially when:
-
-- JWT/login and role-based protection are implemented.
-- `submissions` become associated with authenticated users.
-- Frontend or standalone worker modules are introduced.
-- Judging moves from in-process `@Async` to a durable message queue or worker service.
-- Judge Server deployment/storage or test-case sync semantics change.
-
-Keep exact endpoint payloads in an API reference and detailed schema columns in migrations or database documentation. For major decisions, add a dedicated Architecture Decision Record (ADR) with **context, decision, alternatives and consequences**.
-
----
+The submission executor's queue lives in backend memory. A backend restart can interrupt pending or running jobs. PostgreSQL and the snapshot directory also have separate persistence boundaries. Sync status and the active snapshot ID determine which version of test cases the judge can use. Both compilation and evaluation depend on the availability of the external Judge Server.
