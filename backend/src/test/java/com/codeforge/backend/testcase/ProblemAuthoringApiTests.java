@@ -1,9 +1,14 @@
 package com.codeforge.backend.testcase;
 
+import com.codeforge.backend.judge.service.TestCaseStorageService;
+import com.codeforge.backend.problem.enums.ProblemStatus;
 import com.codeforge.backend.problem.model.Problem;
+import com.codeforge.backend.problem.service.ProblemAccessService;
+import com.codeforge.backend.problem.service.ProblemService;
 import com.codeforge.backend.problem.repository.ProblemRepository;
 import com.codeforge.backend.testcase.repository.TestCaseRepository;
-import com.codeforge.backend.testcase.service.TestCaseSyncService;
+import com.codeforge.backend.testcase.service.TestCaseService;
+import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -21,6 +26,8 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.*;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -36,8 +43,12 @@ class ProblemAuthoringApiTests {
     @Autowired private TestCaseRepository testCases;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private JwtEncoder encoder;
+    @Autowired private JwtDecoder decoder;
+    @Autowired private ProblemAccessService problemAccess;
+    @Autowired private ProblemService problemService;
+    @Autowired private TestCaseService testCaseService;
     @Autowired private ObjectMapper mapper;
-    @MockitoBean private TestCaseSyncService syncService;
+    @MockitoBean private TestCaseStorageService storageService;
     private final HttpClient client = HttpClient.newHttpClient();
     private String adminToken;
     private String problemManagerToken;
@@ -51,7 +62,8 @@ class ProblemAuthoringApiTests {
         adminToken = token("authoradmin", "ADMIN");
         problemManagerToken = token("problemmanager", "PROBLEM_MANAGER");
         memberToken = token("authormember", "USER");
-        reset(syncService);
+        reset(storageService);
+        when(storageService.getTestCaseDirectoryId(anyLong())).thenAnswer(call -> "codeforge_" + call.getArgument(0));
     }
 
     @Test
@@ -69,7 +81,11 @@ class ProblemAuthoringApiTests {
         assertEquals(0, body.at("/testCases/0/orderIndex").asInt());
         assertEquals(1, body.at("/testCases/1/orderIndex").asInt());
         assertEquals(2, testCases.countByProblemId(id));
-        verify(syncService, times(1)).syncProblem(id);
+        verify(storageService, never()).getTestCaseDirectoryId(anyLong());
+
+        assertEquals(204, send("POST", "/api/problems/" + id + "/submit-review", null, adminToken).statusCode());
+        assertEquals(204, send("POST", "/api/problems/" + id + "/approve", null, problemManagerToken).statusCode());
+        verify(storageService, times(1)).writeInfo(anyString(), anyMap(), eq(false));
 
         var publicResponse = send("GET", "/api/problems/" + id, null, null);
         assertEquals(200, publicResponse.statusCode());
@@ -87,7 +103,7 @@ class ProblemAuthoringApiTests {
                 mapper.readTree(response.body()).get("fieldErrors").get("testCases[1].expectedOutput").asText());
         assertEquals(0, problems.count());
         assertEquals(0, testCases.count());
-        verifyNoInteractions(syncService);
+        verify(storageService, never()).getTestCaseDirectoryId(anyLong());
     }
 
     @Test
@@ -100,14 +116,15 @@ class ProblemAuthoringApiTests {
         assertEquals("CODE_TEST_CASE_ORDER_EXHAUSTED", mapper.readTree(response.body()).get("message").asText());
         assertEquals(0, problems.count());
         assertEquals(0, testCases.count());
-        verifyNoInteractions(syncService);
+        verify(storageService, never()).getTestCaseDirectoryId(anyLong());
     }
 
     @Test
     void batchAppendsIndexesAndSendsOneSyncEvent() throws Exception {
         long id = problemId();
+        jdbc.update("update problems set status = ? where id = ?", ProblemStatus.PUBLISHED.name(), id);
         assertEquals(201, send("POST", casesPath(id), sample(), adminToken).statusCode());
-        clearInvocations(syncService);
+        clearInvocations(storageService);
         var response = send("POST", casesPath(id) + "/batch",
                 Map.of("testCases", List.of(hidden(), sample())), adminToken);
         assertEquals(201, response.statusCode(), response.body());
@@ -115,7 +132,7 @@ class ProblemAuthoringApiTests {
         assertEquals(1, body.get(0).get("orderIndex").asInt());
         assertEquals(2, body.get(1).get("orderIndex").asInt());
         assertEquals(3, testCases.countByProblemId(id));
-        verify(syncService, times(1)).syncProblem(id);
+        verify(storageService, times(1)).writeInfo(anyString(), anyMap(), eq(false));
     }
 
     @Test
@@ -145,7 +162,7 @@ class ProblemAuthoringApiTests {
         assertEquals(400, send("POST", casesPath(id) + "/batch",
                 Map.of("testCases", withNull), adminToken).statusCode());
         assertEquals(0, testCases.countByProblemId(id));
-        verifyNoInteractions(syncService);
+        verify(storageService, never()).getTestCaseDirectoryId(anyLong());
     }
 
     @Test
@@ -156,7 +173,7 @@ class ProblemAuthoringApiTests {
             assertEquals(400, send("POST", casesPath(id) + "/batch", payload, adminToken).statusCode());
         }
         assertEquals(0, testCases.count());
-        verifyNoInteractions(syncService);
+        verify(storageService, never()).getTestCaseDirectoryId(anyLong());
     }
 
     @Test
@@ -224,6 +241,341 @@ class ProblemAuthoringApiTests {
         }
         assertEquals(List.of(0, 1, 2, 3), testCases.findByProblemIdOrderByOrderIndexAscIdAsc(id)
                 .stream().map(t -> t.getOrderIndex()).toList());
+    }
+
+    @Test
+    void problemManagerCannotReviewTheirOwnProblem() throws Exception {
+        var payload = problemPayload();
+        payload.put("testCases", List.of(sample()));
+        var created = send("POST", "/api/problems", payload, problemManagerToken);
+        assertEquals(201, created.statusCode(), created.body());
+        long id = mapper.readTree(created.body()).get("id").asLong();
+        String path = "/api/problems/" + id;
+        assertEquals(204, send("POST", path + "/submit-review", null, problemManagerToken).statusCode());
+
+        var approve = send("POST", path + "/approve", null, problemManagerToken);
+        assertEquals(403, approve.statusCode(), approve.body());
+        assertTrue(approve.body().contains("CODE_PROBLEM_SELF_REVIEW_FORBIDDEN"));
+
+        var reject = send("POST", path + "/reject", Map.of("reviewNote", "Needs changes"), problemManagerToken);
+        assertEquals(403, reject.statusCode(), reject.body());
+        assertTrue(reject.body().contains("CODE_PROBLEM_SELF_REVIEW_FORBIDDEN"));
+
+        var pending = problems.findById(id).orElseThrow();
+        assertEquals(ProblemStatus.PENDING_REVIEW, pending.getStatus());
+        assertNull(pending.getReviewedBy());
+        assertNull(pending.getReviewedAt());
+        assertNull(pending.getReviewNote());
+        verifyNoInteractions(storageService);
+    }
+
+    @Test
+    void adminCanRejectAndApproveTheirOwnProblem() throws Exception {
+        var payload = problemPayload();
+        payload.put("testCases", List.of(sample()));
+        var created = send("POST", "/api/problems", payload, adminToken);
+        assertEquals(201, created.statusCode(), created.body());
+        long id = mapper.readTree(created.body()).get("id").asLong();
+        String path = "/api/problems/" + id;
+
+        assertEquals(204, send("POST", path + "/submit-review", null, adminToken).statusCode());
+        assertEquals(204, send("POST", path + "/reject", Map.of("reviewNote", "Needs changes"), adminToken).statusCode());
+        assertEquals(ProblemStatus.REJECTED, problems.findById(id).orElseThrow().getStatus());
+
+        assertEquals(204, send("POST", path + "/submit-review", null, adminToken).statusCode());
+        assertEquals(204, send("POST", path + "/approve", null, adminToken).statusCode());
+        var published = problems.findById(id).orElseThrow();
+        assertEquals(ProblemStatus.PUBLISHED, published.getStatus());
+        assertEquals(published.getCreatedBy().getId(), published.getReviewedBy().getId());
+        assertTrue(published.isTestCasesSynced());
+        verify(storageService).writeInfo(anyString(), anyMap(), eq(false));
+    }
+
+    @Test
+    void adminCanPublishOnlyTheirOwnDraftDirectly() throws Exception {
+        var payload = problemPayload();
+        payload.put("testCases", List.of(sample()));
+        var memberDraft = send("POST", "/api/problems", payload, memberToken);
+        assertEquals(201, memberDraft.statusCode(), memberDraft.body());
+        long memberId = mapper.readTree(memberDraft.body()).get("id").asLong();
+        var blocked = send("POST", "/api/problems/" + memberId + "/approve", null, adminToken);
+        assertEquals(409, blocked.statusCode(), blocked.body());
+        assertEquals(ProblemStatus.DRAFT, problems.findById(memberId).orElseThrow().getStatus());
+        verifyNoInteractions(storageService);
+
+        payload.put("slug", "admin-draft");
+        var adminDraft = send("POST", "/api/problems", payload, adminToken);
+        assertEquals(201, adminDraft.statusCode(), adminDraft.body());
+        long adminId = mapper.readTree(adminDraft.body()).get("id").asLong();
+        String path = "/api/problems/" + adminId;
+        assertEquals(409, send("POST", path + "/approve", null, problemManagerToken).statusCode());
+        assertEquals(204, send("POST", path + "/approve", null, adminToken).statusCode());
+
+        var published = problems.findById(adminId).orElseThrow();
+        assertEquals(ProblemStatus.PUBLISHED, published.getStatus());
+        assertEquals(published.getCreatedBy().getId(), published.getReviewedBy().getId());
+        assertNotNull(published.getReviewedAt());
+        assertTrue(published.isTestCasesSynced());
+        verify(storageService).writeInfo(anyString(), anyMap(), eq(false));
+    }
+
+    @Test
+    void missingReviewerReportsUserNotFound() {
+        long id = problemId();
+        var failure = assertThrows(ResponseStatusException.class, () -> problemService.approve(id, Long.MAX_VALUE));
+        assertEquals(404, failure.getStatusCode().value());
+        assertEquals("CODE_USER_NOT_FOUND", failure.getReason());
+    }
+
+    @Test
+    void failedSyncLeavesReviewPendingAndApprovalCanBeRetried() throws Exception {
+        var payload = problemPayload();
+        payload.put("testCases", List.of(sample()));
+        var created = send("POST", "/api/problems", payload, memberToken);
+        assertEquals(201, created.statusCode(), created.body());
+        long id = mapper.readTree(created.body()).get("id").asLong();
+        String path = "/api/problems/" + id;
+        assertEquals(204, send("POST", path + "/submit-review", null, memberToken).statusCode());
+
+        doThrow(new IOException("Storage unavailable")).doNothing()
+                .when(storageService).writeInfo(anyString(), anyMap(), eq(false));
+        var failure = send("POST", path + "/approve", null, problemManagerToken);
+        assertEquals(503, failure.statusCode(), failure.body());
+        assertTrue(failure.body().contains("CODE_TEST_CASE_SYNC_FAILED"));
+        var pending = problems.findById(id).orElseThrow();
+        assertEquals(ProblemStatus.PENDING_REVIEW, pending.getStatus());
+        assertNull(pending.getReviewedBy());
+        assertNull(pending.getReviewedAt());
+        assertNull(pending.getActiveTestCaseDirectoryId());
+        verify(storageService).deleteSnapshotDirectory(anyString());
+        assertEquals(404, send("GET", path, null, null).statusCode());
+
+        assertEquals(204, send("POST", path + "/approve", null, problemManagerToken).statusCode());
+        var published = problems.findById(id).orElseThrow();
+        assertEquals(ProblemStatus.PUBLISHED, published.getStatus());
+        assertNotNull(published.getReviewedBy());
+        assertNotNull(published.getReviewedAt());
+        assertNotNull(published.getActiveTestCaseDirectoryId());
+        assertTrue(published.isTestCasesSynced());
+        verify(storageService, times(2)).writeInfo(anyString(), anyMap(), eq(false));
+    }
+
+    @Test
+    void ownerCanAppendCasesAfterPublicationAndRefreshTheActiveSnapshot() throws Exception {
+        var payload = problemPayload();
+        payload.put("testCases", List.of(sample()));
+        var created = send("POST", "/api/problems", payload, memberToken);
+        assertEquals(201, created.statusCode(), created.body());
+        long id = mapper.readTree(created.body()).get("id").asLong();
+        String path = "/api/problems/" + id;
+        assertEquals(204, send("POST", path + "/submit-review", null, memberToken).statusCode());
+        assertEquals(403, send("POST", casesPath(id), hidden(), memberToken).statusCode());
+        assertEquals(204, send("POST", path + "/approve", null, adminToken).statusCode());
+        String originalSnapshot = problems.findById(id).orElseThrow().getActiveTestCaseDirectoryId();
+        clearInvocations(storageService);
+
+        assertEquals(201, send("POST", casesPath(id) + "/batch",
+                Map.of("testCases", List.of(hidden())), memberToken).statusCode());
+        assertEquals(2, testCases.countByProblemId(id));
+        var published = problems.findById(id).orElseThrow();
+        assertEquals(ProblemStatus.PUBLISHED, published.getStatus());
+        assertTrue(published.isTestCasesSynced());
+        assertNotEquals(originalSnapshot, published.getActiveTestCaseDirectoryId());
+        verify(storageService).writeInfo(eq(published.getActiveTestCaseDirectoryId()),
+                argThat(outputs -> outputs.size() == 2), eq(false));
+
+        long existingCaseId = testCases.findByProblemIdOrderByOrderIndexAscIdAsc(id).getFirst().getId();
+        assertEquals(403, send("DELETE", casesPath(id) + "/" + existingCaseId, null, memberToken).statusCode());
+        assertEquals(403, send("POST", casesPath(id), hidden(), token("anothermember", "USER")).statusCode());
+    }
+
+    @Test
+    void authoredListOnlyReturnsCurrentUsersProblemsAndFiltersStatus() throws Exception {
+        long publishedId = publishMemberProblem(List.of(sample()));
+        var draft = problemPayload();
+        draft.put("slug", "member-draft");
+        var created = send("POST", "/api/problems", draft, memberToken);
+        assertEquals(201, created.statusCode(), created.body());
+        long draftId = mapper.readTree(created.body()).get("id").asLong();
+        draft.put("slug", "admin-draft");
+        assertEquals(201, send("POST", "/api/problems", draft, adminToken).statusCode());
+
+        String path = "/api/problems/me/authored";
+        assertEquals(401, send("GET", path, null, null).statusCode());
+        var all = send("GET", path + "?size=1", null, memberToken);
+        assertEquals(200, all.statusCode(), all.body());
+        assertEquals(2, mapper.readTree(all.body()).get("totalElements").asInt());
+        assertEquals(1, mapper.readTree(all.body()).get("content").size());
+
+        var draftOnly = send("GET", path + "?status=DRAFT", null, memberToken);
+        assertEquals(200, draftOnly.statusCode(), draftOnly.body());
+        assertEquals(1, mapper.readTree(draftOnly.body()).get("totalElements").asInt());
+        assertEquals(draftId, mapper.readTree(draftOnly.body()).at("/content/0/id").asLong());
+
+        var publishedOnly = send("GET", path + "?status=PUBLISHED", null, memberToken);
+        assertEquals(200, publishedOnly.statusCode(), publishedOnly.body());
+        assertEquals(publishedId, mapper.readTree(publishedOnly.body()).at("/content/0/id").asLong());
+    }
+
+    @Test
+    void publishedProblemOnlyResyncsWhenSpjConfigurationChanges() throws Exception {
+        long id = publishMemberProblem(List.of(sample()));
+        String path = "/api/problems/" + id;
+        var before = problems.findById(id).orElseThrow();
+        clearInvocations(storageService);
+
+        var payload = problemPayload();
+        payload.put("title", "Updated title");
+        payload.put("spjEnabled", false);
+        assertEquals(200, send("PUT", path, payload, problemManagerToken).statusCode());
+        var edited = problems.findById(id).orElseThrow();
+        assertEquals("Updated title", edited.getTitle());
+        assertEquals(before.getActiveTestCaseDirectoryId(), edited.getActiveTestCaseDirectoryId());
+        assertEquals(before.getLastSyncAt(), edited.getLastSyncAt());
+        assertTrue(edited.isTestCasesSynced());
+        verifyNoInteractions(storageService);
+
+        payload.put("spjEnabled", true);
+        payload.put("spjSource", "checker source");
+        assertEquals(200, send("PUT", path, payload, problemManagerToken).statusCode());
+        var resynced = problems.findById(id).orElseThrow();
+        assertNotEquals(before.getActiveTestCaseDirectoryId(), resynced.getActiveTestCaseDirectoryId());
+        assertEquals("checker source", resynced.getActiveSpjSource());
+        verify(storageService).writeInfo(eq(resynced.getActiveTestCaseDirectoryId()), anyMap(), eq(true));
+
+        var authoring = send("GET", path + "/authoring", null, memberToken);
+        assertEquals(200, authoring.statusCode(), authoring.body());
+        assertEquals("checker source", mapper.readTree(authoring.body()).get("spjSource").asText());
+        var publicDetail = send("GET", path, null, memberToken);
+        assertEquals(200, publicDetail.statusCode(), publicDetail.body());
+        assertFalse(mapper.readTree(publicDetail.body()).has("spjSource"));
+    }
+
+    @Test
+    void publishedProblemMustKeepAtLeastOneTestCase() throws Exception {
+        long id = publishMemberProblem(List.of(sample(), hidden()));
+        String cases = casesPath(id);
+        var ids = testCases.findByProblemIdOrderByOrderIndexAscIdAsc(id)
+                .stream().map(testCase -> testCase.getId()).toList();
+
+        var batch = send("POST", cases + "/batch-delete", Map.of("ids", ids), problemManagerToken);
+        assertEquals(409, batch.statusCode(), batch.body());
+        assertTrue(batch.body().contains("CODE_PUBLISHED_PROBLEM_REQUIRES_TEST_CASE"));
+        assertEquals(2, testCases.countByProblemId(id));
+
+        assertEquals(204, send("DELETE", cases + "/" + ids.getFirst(), null, problemManagerToken).statusCode());
+        var single = send("DELETE", cases + "/" + ids.getLast(), null, problemManagerToken);
+        assertEquals(409, single.statusCode(), single.body());
+        assertEquals(1, testCases.countByProblemId(id));
+        assertTrue(problems.findById(id).orElseThrow().isTestCasesSynced());
+    }
+
+    @Test
+    void ownerCanRetryFailedSyncAfterCooldownAndOldSnapshotStaysActive() throws Exception {
+        long id = publishMemberProblem(List.of(sample()));
+        String cases = casesPath(id);
+        String originalSnapshot = problems.findById(id).orElseThrow().getActiveTestCaseDirectoryId();
+        assertEquals(409, send("POST", cases + "/sync", null, memberToken).statusCode());
+
+        doThrow(new IOException("Storage unavailable"))
+                .when(storageService).writeInfo(anyString(), anyMap(), eq(false));
+        assertEquals(201, send("POST", cases, hidden(), memberToken).statusCode());
+        var failed = problems.findById(id).orElseThrow();
+        assertEquals(originalSnapshot, failed.getActiveTestCaseDirectoryId());
+        assertEquals(ProblemStatus.PUBLISHED, failed.getStatus());
+        verify(storageService, never()).deleteSnapshotDirectory(originalSnapshot);
+
+        var status = send("GET", cases + "/status", null, memberToken);
+        assertEquals(200, status.statusCode(), status.body());
+        var state = mapper.readTree(status.body());
+        assertEquals("FAILED", state.get("syncStatus").asText());
+        assertFalse(state.get("lastSyncAt").isNull());
+        assertFalse(state.get("synced").asBoolean());
+
+        String otherMember = token("othermember", "USER");
+        assertEquals(403, send("POST", cases + "/sync", null, otherMember).statusCode());
+        assertEquals(403, send("GET", cases + "/status", null, otherMember).statusCode());
+
+        var limited = send("POST", cases + "/sync", null, memberToken);
+        assertEquals(429, limited.statusCode(), limited.body());
+        long retryAfter = Long.parseLong(limited.headers().firstValue("Retry-After").orElseThrow());
+        assertTrue(retryAfter > 0 && retryAfter <= 60);
+        verify(storageService, times(2)).writeInfo(anyString(), anyMap(), eq(false));
+
+        expireSyncCooldown(id);
+        var retryFailure = send("POST", cases + "/sync", null, memberToken);
+        assertEquals(503, retryFailure.statusCode(), retryFailure.body());
+        assertEquals(originalSnapshot, problems.findById(id).orElseThrow().getActiveTestCaseDirectoryId());
+        assertEquals(429, send("POST", cases + "/sync", null, memberToken).statusCode());
+
+        expireSyncCooldown(id);
+        doNothing().when(storageService).writeInfo(anyString(), anyMap(), eq(false));
+        assertEquals(204, send("POST", cases + "/sync", null, memberToken).statusCode());
+        var synced = problems.findById(id).orElseThrow();
+        assertTrue(synced.isTestCasesSynced());
+        assertNotEquals(originalSnapshot, synced.getActiveTestCaseDirectoryId());
+    }
+
+    private long publishMemberProblem(List<Map<String, Object>> cases) throws Exception {
+        var payload = problemPayload();
+        payload.put("testCases", cases);
+        var created = send("POST", "/api/problems", payload, memberToken);
+        assertEquals(201, created.statusCode(), created.body());
+        long id = mapper.readTree(created.body()).get("id").asLong();
+        String path = "/api/problems/" + id;
+        assertEquals(204, send("POST", path + "/submit-review", null, memberToken).statusCode());
+        assertEquals(204, send("POST", path + "/approve", null, problemManagerToken).statusCode());
+        return id;
+    }
+
+    private void expireSyncCooldown(long problemId) {
+        jdbc.update("update problems set last_sync_at = ? where id = ?",
+                java.sql.Timestamp.from(Instant.now().minusSeconds(120)), problemId);
+    }
+
+    @Test
+    void ownerCanReadReviewProgressAndRejection() throws Exception {
+        var payload = problemPayload();
+        payload.put("testCases", List.of(sample()));
+        var created = send("POST", "/api/problems", payload, memberToken);
+        assertEquals(201, created.statusCode(), created.body());
+        long id = mapper.readTree(created.body()).get("id").asLong();
+        String path = "/api/problems/" + id;
+        String otherMember = token("othermember", "USER");
+
+        assertEquals(204, send("POST", path + "/submit-review", null, memberToken).statusCode());
+        var pending = send("GET", path + "/authoring", null, memberToken);
+        assertEquals(200, pending.statusCode(), pending.body());
+        assertEquals("PENDING_REVIEW", mapper.readTree(pending.body()).get("status").asText());
+        assertEquals(403, send("PUT", path, problemPayload(), memberToken).statusCode());
+
+        assertEquals(204, send("POST", path + "/reject",
+                Map.of("reviewNote", "Add a boundary case."), problemManagerToken).statusCode());
+        var rejected = send("GET", path + "/authoring", null, memberToken);
+        assertEquals(200, rejected.statusCode(), rejected.body());
+        var details = mapper.readTree(rejected.body());
+        assertEquals("REJECTED", details.get("status").asText());
+        assertEquals("Add a boundary case.", details.get("reviewNote").asText());
+        assertEquals(403, send("GET", path + "/authoring", null, otherMember).statusCode());
+        assertEquals(404, send("GET", path, null, null).statusCode());
+    }
+
+    @Test
+    void testCaseMutationRechecksAccessAfterDraftWasSubmitted() throws Exception {
+        var payload = problemPayload();
+        payload.put("testCases", List.of(sample()));
+        var created = send("POST", "/api/problems", payload, memberToken);
+        assertEquals(201, created.statusCode(), created.body());
+        long id = mapper.readTree(created.body()).get("id").asLong();
+        var authentication = new JwtAuthenticationToken(decoder.decode(memberToken));
+        var testCase = testCases.findByProblemIdOrderByOrderIndexAscIdAsc(id).getFirst();
+
+        assertTrue(problemAccess.canEditDraft(id, authentication));
+        assertEquals(204, send("POST", "/api/problems/" + id + "/submit-review", null, memberToken).statusCode());
+        var exception = assertThrows(ResponseStatusException.class,
+                () -> testCaseService.delete(id, testCase.getId(), authentication));
+        assertEquals(403, exception.getStatusCode().value());
+        assertEquals(1, testCases.countByProblemId(id));
     }
 
     private long problemId() {

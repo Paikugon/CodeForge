@@ -3,6 +3,7 @@ package com.codeforge.backend.problem;
 import com.codeforge.backend.problem.dto.ProblemListResponse;
 import com.codeforge.backend.problem.dto.ProblemResponse;
 import com.codeforge.backend.problem.dto.ProblemRequest;
+import com.codeforge.backend.problem.enums.ProblemStatus;
 import com.codeforge.backend.problem.model.Problem;
 import com.codeforge.backend.problem.repository.ProblemRepository;
 import com.codeforge.backend.problem.service.ProblemNotFoundException;
@@ -233,10 +234,11 @@ class ProblemSubmissionStatisticsTests {
         assertNull(failed.acceptanceRate());
     }
 
-    private Problem problem(boolean enabled) {
+    private Problem problem(boolean published) {
         int number = ++problemNumber;
         Problem problem = new Problem("Problem " + number, "stats-problem-" + number,
                 "A test problem", 1000, 256);
+        problem.setStatus(published ? ProblemStatus.PUBLISHED : ProblemStatus.DRAFT);
         return problemRepository.saveAndFlush(problem);
     }
 
