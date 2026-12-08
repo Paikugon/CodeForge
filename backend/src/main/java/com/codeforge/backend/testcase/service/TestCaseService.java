@@ -1,6 +1,5 @@
 package com.codeforge.backend.testcase.service;
 
-import com.codeforge.backend.problem.enums.ProblemStatus;
 import com.codeforge.backend.problem.enums.SyncStatus;
 import com.codeforge.backend.problem.model.Problem;
 import com.codeforge.backend.problem.service.ProblemAccessService;
@@ -137,7 +136,6 @@ public class TestCaseService {
         TestCase testCase = testCaseRepository.findByIdAndProblemId(testCaseId, problemId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, TEST_CASE_NOT_FOUND));
 
-        requireRemainingTestCases(problem, 1);
         problem.markTestCasesPending();
         testCaseRepository.delete(testCase);
         testCaseRepository.flush();
@@ -186,17 +184,9 @@ public class TestCaseService {
     public void deleteBatch(Long problemId, List<Long> ids, Authentication authentication) {
         Problem problem = lockProblemForTestCaseChange(problemId, authentication, false);
         validateSelection(problemId, ids);
-        requireRemainingTestCases(problem, ids.size());
         problem.markTestCasesPending();
         testCaseRepository.deleteSelected(problemId, ids);
         eventPublisher.publishEvent(new TestCasesChangedEvent(problemId));
-    }
-
-    private void requireRemainingTestCases(Problem problem, int deleting) {
-        if (problem.getStatus() == ProblemStatus.PUBLISHED
-                && testCaseRepository.countByProblemId(problem.getId()) <= deleting) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, PUBLISHED_PROBLEM_REQUIRES_TEST_CASE);
-        }
     }
 
     private void validateSelection(Long problemId, List<Long> ids) {
@@ -241,6 +231,7 @@ public class TestCaseService {
         if (!canManageProblems && !ownerCanChange) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, FORBIDDEN);
         }
+        ProblemAccessService.requireEditableVersion(problem);
         return problem;
     }
 

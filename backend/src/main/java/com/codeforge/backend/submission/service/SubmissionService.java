@@ -51,7 +51,7 @@ public class SubmissionService {
 
     public SubmissionResponse create(SubmissionRequest request, long userId, boolean isAdmin) {
         Problem problem = problemRepository.findById(request.problemId())
-                .filter(p -> isAdmin || p.getStatus() == ProblemStatus.PUBLISHED)
+                .filter(p -> p.getRevisionOf() == null && (isAdmin || p.getStatus() == ProblemStatus.PUBLISHED))
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         PROBLEM_NOT_FOUND));

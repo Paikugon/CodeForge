@@ -19,7 +19,7 @@ public class DevTestCaseSyncRunner implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) throws Exception {
-        for (Long problemId : problemRepository.findAllProblemIds()) {
+        for (Long problemId : problemRepository.findOriginalProblemIds()) {
             // Fail startup if storage cannot be rebuilt, instead of serving unsynced demo data.
             syncService.syncProblem(problemId);
         }

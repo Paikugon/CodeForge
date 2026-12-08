@@ -189,11 +189,11 @@ public class ProblemController {
                                 || "ROLE_PROBLEM_MANAGER".equals(authority.getAuthority()));
     }
 
-    private boolean canManageProblems(Jwt jwt) {
-        return jwt != null
-                && jwt.getClaimAsStringList("roles") != null
-                && (jwt.getClaimAsStringList("roles").contains("ADMIN")
-                        || jwt.getClaimAsStringList("roles").contains("PROBLEM_MANAGER"));
+    @PostMapping("/{id}/revisions")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("isAuthenticated()")
+    public ProblemResponse createRevision(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+        return problemService.createRevision(id, Long.parseLong(jwt.getSubject()));
     }
 
     @PostMapping("/{id}/submit-review")

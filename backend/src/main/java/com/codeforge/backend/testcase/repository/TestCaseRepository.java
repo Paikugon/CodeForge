@@ -52,6 +52,10 @@ public interface TestCaseRepository
             @Param("updatedAt") java.time.OffsetDateTime updatedAt);
 
     @Modifying(flushAutomatically = true)
+    @Query("delete from TestCase t where t.problemId = :problemId")
+    void deleteAllForProblem(@Param("problemId") Long problemId);
+
+    @Modifying(flushAutomatically = true)
     @Query("delete from TestCase t where t.problemId = :problemId and t.id in :ids")
     int deleteSelected(@Param("problemId") Long problemId, @Param("ids") List<Long> ids);
 

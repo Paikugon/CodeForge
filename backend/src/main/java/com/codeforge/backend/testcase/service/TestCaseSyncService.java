@@ -74,6 +74,9 @@ public class TestCaseSyncService {
                         && ProblemAccessService.isOwner(problem, authentication))) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, FORBIDDEN);
         }
+        if (problem.getRevisionOf() != null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "CODE_INVALID_PROBLEM_STATUS");
+        }
         if (problem.isTestCasesSynced()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, TEST_CASES_ALREADY_SYNCED);
         }

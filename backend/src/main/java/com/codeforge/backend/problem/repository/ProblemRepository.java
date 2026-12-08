@@ -24,8 +24,15 @@ public interface ProblemRepository extends JpaRepository<Problem, Long> {
 
     boolean existsBySlug(String slug);
 
-    @Query("select p.id from Problem p order by p.id")
-    List<Long> findAllProblemIds();
+    boolean existsBySlugAndIdNot(String slug, Long id);
+
+    Optional<Problem> findByRevisionOf(Long problemId);
+
+    @Query("select p.revisionOf from Problem p where p.id = :id")
+    Optional<Long> findRevisionParentId(@Param("id") Long id);
+
+    @Query("select p.id from Problem p where p.revisionOf is null order by p.id")
+    List<Long> findOriginalProblemIds();
 
     // Serialize test-case mutations for the same problem while assigning order indexes.
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -42,7 +49,7 @@ public interface ProblemRepository extends JpaRepository<Problem, Long> {
 
     @Query("""
             select new com.codeforge.backend.problem.dto.ProblemListResponse(
-                p.id, p.title, creator.id, creator.username, p.slug, p.timeLimitMs, p.memoryLimitMb,
+                p.id, p.title, creator.id, creator.username, coalesce(p.proposedSlug, p.slug), p.timeLimitMs, p.memoryLimitMb,
                 p.difficulty, p.status, p.createdAt, p.updatedAt)
             from Problem p
             left join p.createdBy creator
@@ -63,7 +70,7 @@ public interface ProblemRepository extends JpaRepository<Problem, Long> {
 
     @Query(value = """
             select distinct new com.codeforge.backend.problem.dto.ProblemListResponse(
-                p.id, p.title, creator.id, creator.username, p.slug, p.timeLimitMs, p.memoryLimitMb,
+                p.id, p.title, creator.id, creator.username, coalesce(p.proposedSlug, p.slug), p.timeLimitMs, p.memoryLimitMb,
                 p.difficulty, p.status, p.createdAt, p.updatedAt)
             from Problem p
             left join p.createdBy creator
@@ -99,7 +106,7 @@ public interface ProblemRepository extends JpaRepository<Problem, Long> {
 
     @Query(value = """
             select new com.codeforge.backend.problem.dto.ProblemListResponse(
-                p.id, p.title, creator.id, creator.username, p.slug, p.timeLimitMs, p.memoryLimitMb,
+                p.id, p.title, creator.id, creator.username, coalesce(p.proposedSlug, p.slug), p.timeLimitMs, p.memoryLimitMb,
                 p.difficulty, p.status, p.createdAt, p.updatedAt)
             from Problem p
             left join p.createdBy creator

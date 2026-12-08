@@ -9,6 +9,7 @@ import com.codeforge.backend.problem.model.Problem;
 import com.codeforge.backend.problem.repository.ProblemRepository;
 import com.codeforge.backend.submission.repository.SubmissionRepository;
 import com.codeforge.backend.submission.dto.ProblemSubmissionStats;
+import com.codeforge.backend.testcase.dto.TestCaseRequest;
 import com.codeforge.backend.testcase.dto.TestCaseResponse;
 import com.codeforge.backend.testcase.event.TestCasesChangedEvent;
 import com.codeforge.backend.problem.event.ProblemDeletedEvent;
@@ -311,9 +312,39 @@ public class ProblemService {
     }
 
     @Transactional
-    public void delete(Long id) {
-        Problem problem = problemRepository.findById(id)
+    public ProblemResponse createRevision(Long id, Long authorId) {
+        Problem published = problemRepository.findByIdForTestCaseUpdate(id)
                 .orElseThrow(() -> new ProblemNotFoundException(id));
+        if (!ProblemAccessService.isOwner(published, authorId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "CODE_FORBIDDEN");
+        }
+        if (published.getStatus() != ProblemStatus.PUBLISHED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "CODE_INVALID_PROBLEM_STATUS");
+        }
+
+        var existing = problemRepository.findByRevisionOf(id);
+        if (existing.isPresent()) {
+            return ProblemResponse.from(existing.get(), List.of(), true);
+        }
+
+        Problem revision = new Problem(published.getTitle(), "~revision-" + id, published.getDescription(),
+                published.getTimeLimitMs(), published.getMemoryLimitMb(), published.getDifficulty());
+        revision.setRevisionOf(id);
+        revision.setProposedSlug(published.getSlug());
+        revision.setCreatedBy(published.getCreatedBy());
+        copyEditableFields(published, revision);
+        problemRepository.saveAndFlush(revision);
+        copyTestCases(testCaseRepository.findByProblemIdOrderByOrderIndexAscIdAsc(id), revision.getId());
+        return ProblemResponse.from(revision, List.of(), true);
+    }
+
+    @Transactional
+    public void delete(Long id) {
+        Problem problem = problemRepository.findByIdForTestCaseUpdate(id)
+                .orElseThrow(() -> new ProblemNotFoundException(id));
+        if (problemRepository.findByRevisionOf(id).isPresent()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "CODE_PROBLEM_HAS_OPEN_REVISION");
+        }
         if (submissionRepository.existsByProblemId(id)) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
@@ -335,8 +366,14 @@ public class ProblemService {
         Problem problem = problemRepository.findByIdForTestCaseUpdate(id)
                 .orElseThrow(() -> new ProblemNotFoundException(id));
         requireCanEdit(problem, userId, canManageProblems);
+        ProblemAccessService.requireEditableVersion(problem);
 
-        if (request.slug() != null && !request.slug().equals(problem.getSlug())) {
+        if (problem.getRevisionOf() != null) {
+            if (problemRepository.existsBySlugAndIdNot(request.slug(), problem.getRevisionOf())) {
+                throw new ProblemAlreadyExistsException(request.slug());
+            }
+            problem.setProposedSlug(request.slug());
+        } else if (request.slug() != null && !request.slug().equals(problem.getSlug())) {
             if (problemRepository.existsBySlug(request.slug())) {
                 throw new ProblemAlreadyExistsException(request.slug());
             }
@@ -441,11 +478,14 @@ public class ProblemService {
 
     @Transactional
     public void approve(Long id, Long reviewerId) {
+        Long parentId = problemRepository.findRevisionParentId(id).orElse(null);
+        Problem published = parentId == null ? null : problemRepository.findByIdForTestCaseUpdate(parentId)
+                .orElseThrow(() -> new ProblemNotFoundException(parentId));
         Problem problem = problemRepository.findByIdForTestCaseUpdate(id)
                 .orElseThrow(() -> new ProblemNotFoundException(id));
 
         User reviewer = requireReviewPermission(problem, reviewerId);
-        boolean adminPublishingOwnDraft = reviewer.getRole() == UserRole.ADMIN
+        boolean adminPublishingOwnDraft = published == null && reviewer.getRole() == UserRole.ADMIN
                 && problem.getStatus() == ProblemStatus.DRAFT
                 && ProblemAccessService.isOwner(problem, reviewerId);
         if (!adminPublishingOwnDraft) {
@@ -457,12 +497,85 @@ public class ProblemService {
                     HttpStatus.BAD_REQUEST, "CODE_TEST_CASES_REQUIRED");
         }
 
+        if (published != null) {
+            publishRevision(problem, published, reviewer);
+            return;
+        }
+        syncForPublication(problem.getId());
+        markPublished(problem, reviewer);
+    }
+
+    private void publishRevision(Problem revision, Problem published, User reviewer) {
+        if (published.getStatus() != ProblemStatus.PUBLISHED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "CODE_INVALID_PROBLEM_STATUS");
+        }
+        String slug = revision.getProposedSlug();
+        if (problemRepository.existsBySlugAndIdNot(slug, published.getId())) {
+            throw new ProblemAlreadyExistsException(slug);
+        }
+
+        var proposedCases = testCaseRepository.findByProblemIdOrderByOrderIndexAscIdAsc(revision.getId());
+        var activeCases = testCaseRepository.findByProblemIdOrderByOrderIndexAscIdAsc(published.getId());
+        var proposedInputs = proposedCases.stream().map(this::caseContent).toList();
+        boolean casesChanged = !proposedInputs.equals(activeCases.stream().map(this::caseContent).toList());
+        boolean spjChanged = published.isSpjEnabled() != revision.isSpjEnabled()
+                || !Objects.equals(published.getSpjSource(), revision.getSpjSource());
+
+        published.setSlug(slug);
+        copyEditableFields(revision, published);
+        try {
+            problemRepository.flush();
+        } catch (DataIntegrityViolationException exception) {
+            if (isSlugConstraintViolation(exception)) {
+                throw new ProblemAlreadyExistsException(slug);
+            }
+            throw exception;
+        }
+        if (casesChanged) {
+            testCaseRepository.deleteAllForProblem(published.getId());
+            copyTestCases(proposedCases, published.getId());
+        }
+        if (casesChanged || spjChanged || !published.isTestCasesSynced()) {
+            syncForPublication(published.getId());
+        }
+        markPublished(published, reviewer);
+        testCaseRepository.deleteAllForProblem(revision.getId());
+        problemRepository.delete(revision);
+    }
+
+    private void copyEditableFields(Problem source, Problem target) {
+        target.setTitle(source.getTitle());
+        target.setDescription(source.getDescription());
+        target.setDifficulty(source.getDifficulty());
+        target.setTimeLimitMs(source.getTimeLimitMs());
+        target.setMemoryLimitMb(source.getMemoryLimitMb());
+        target.setSpjEnabled(source.isSpjEnabled());
+        target.setSpjSource(source.getSpjSource());
+        target.getTags().clear();
+        target.getTags().addAll(source.getTags());
+    }
+
+    private void copyTestCases(List<TestCase> cases, Long problemId) {
+        testCaseRepository.saveAll(cases.stream()
+                .map(testCase -> new TestCase(problemId, testCase.getInput(), testCase.getExpectedOutput(),
+                        testCase.getIsSample(), testCase.getOrderIndex()))
+                .toList());
+    }
+
+    private TestCaseRequest caseContent(TestCase testCase) {
+        return new TestCaseRequest(testCase.getInput(), testCase.getExpectedOutput(),
+                testCase.getIsSample(), testCase.getOrderIndex());
+    }
+
+    private void syncForPublication(Long id) {
         try {
             testCaseSyncService.syncProblem(id);
         } catch (IOException exception) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, TEST_CASE_SYNC_FAILED, exception);
         }
+    }
 
+    private void markPublished(Problem problem, User reviewer) {
         problem.setStatus(ProblemStatus.PUBLISHED);
         problem.setReviewedBy(reviewer);
         problem.setReviewedAt(OffsetDateTime.now(ZoneOffset.UTC));

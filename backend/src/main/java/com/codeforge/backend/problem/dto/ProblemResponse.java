@@ -14,6 +14,7 @@ import java.util.List;
 
 public record ProblemResponse(
         Long id,
+        @JsonInclude(JsonInclude.Include.NON_NULL) Long revisionOf,
         String title,
         String createdBy,
         String slug,
@@ -49,9 +50,10 @@ public record ProblemResponse(
             boolean includeAuthoringDetails) {
         return new ProblemResponse(
                 problem.getId(),
+                problem.getRevisionOf(),
                 problem.getTitle(),
                 problem.getCreatedBy() == null ? null : problem.getCreatedBy().getUsername(),
-                problem.getSlug(),
+                problem.getProposedSlug() == null ? problem.getSlug() : problem.getProposedSlug(),
                 problem.getDifficulty(),
                 problem.getDescription(),
                 problem.getTimeLimitMs(),
@@ -75,7 +77,7 @@ public record ProblemResponse(
         }
 
         return new ProblemResponse(
-                id, title, createdBy, slug, difficulty, description, timeLimitMs, memoryLimitMb,
+                id, revisionOf, title, createdBy, slug, difficulty, description, timeLimitMs, memoryLimitMb,
                 spjEnabled, spjSource, status, reviewNote, createdAt, updatedAt, tags, testCases,
                 stats.acceptedSubmissionCount(), stats.judgedSubmissionCount(),
                 stats.acceptanceRate());

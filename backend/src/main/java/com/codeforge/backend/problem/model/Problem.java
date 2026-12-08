@@ -43,6 +43,12 @@ public class Problem {
     @Column(nullable = false, unique = true)
     private String slug;
 
+    @Column(name = "revision_of", unique = true)
+    private Long revisionOf;
+
+    @Column(name = "proposed_slug")
+    private String proposedSlug;
+
     @Column(nullable = false, columnDefinition = "TEXT")
     private String description;
 
@@ -136,6 +142,22 @@ public class Problem {
 
     public String getSlug() {
         return slug;
+    }
+
+    public Long getRevisionOf() {
+        return revisionOf;
+    }
+
+    public void setRevisionOf(Long revisionOf) {
+        this.revisionOf = revisionOf;
+    }
+
+    public String getProposedSlug() {
+        return proposedSlug;
+    }
+
+    public void setProposedSlug(String proposedSlug) {
+        this.proposedSlug = proposedSlug;
     }
 
     public String getDescription() {

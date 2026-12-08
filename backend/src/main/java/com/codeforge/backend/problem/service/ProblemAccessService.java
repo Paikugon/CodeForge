@@ -3,10 +3,12 @@ package com.codeforge.backend.problem.service;
 import com.codeforge.backend.problem.enums.ProblemStatus;
 import com.codeforge.backend.problem.model.Problem;
 import com.codeforge.backend.problem.repository.ProblemRepository;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service("problemAccess")
 public class ProblemAccessService {
@@ -52,6 +54,15 @@ public class ProblemAccessService {
     public static boolean canAddOwnedTestCases(Problem problem, Authentication authentication) {
         return canEditOwnedDraft(problem, authentication)
                 || (problem.getStatus() == ProblemStatus.PUBLISHED && isOwner(problem, authentication));
+    }
+
+    public static void requireEditableVersion(Problem problem) {
+        if (problem.getStatus() == ProblemStatus.PUBLISHED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "CODE_PROBLEM_REVISION_REQUIRED");
+        }
+        if (problem.getRevisionOf() != null && problem.getStatus() == ProblemStatus.PENDING_REVIEW) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "CODE_INVALID_PROBLEM_STATUS");
+        }
     }
 
     public static boolean isOwner(Problem problem, Authentication authentication) {
