@@ -6,6 +6,7 @@ import java.time.OffsetDateTime;
 import java.util.LinkedHashSet;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 import org.hibernate.annotations.Generated;
 import org.hibernate.generator.EventType;
 
@@ -36,6 +37,9 @@ public class Problem {
 
     @Column(name = "reviewed_at")
     private OffsetDateTime reviewedAt;
+
+    @Column(name = "review_token")
+    private UUID reviewToken;
 
     @Column(name = "review_note", columnDefinition = "TEXT")
     private String reviewNote;
@@ -299,6 +303,14 @@ public class Problem {
 
     public void setReviewedAt(OffsetDateTime reviewedAt) {
         this.reviewedAt = reviewedAt;
+    }
+
+    public UUID getReviewToken() {
+        return reviewToken;
+    }
+
+    public void setReviewToken(UUID reviewToken) {
+        this.reviewToken = reviewToken;
     }
 
     public String getReviewNote() {

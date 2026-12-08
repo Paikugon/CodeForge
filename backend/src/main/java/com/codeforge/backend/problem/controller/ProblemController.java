@@ -34,6 +34,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.jwt.Jwt;
 import com.codeforge.backend.problem.enums.ProblemDifficulty;
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/problems")
@@ -204,13 +205,24 @@ public class ProblemController {
         problemService.submitForReview(id, Long.parseLong(jwt.getSubject()));
     }
 
+    @PostMapping("/{id}/withdraw-review")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("isAuthenticated()")
+    public void withdrawReview(
+            @PathVariable Long id,
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(required = false) UUID expectedReviewToken) {
+        problemService.withdrawReview(id, Long.parseLong(jwt.getSubject()), expectedReviewToken);
+    }
+
     @PostMapping("/{id}/approve")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasAnyRole('ADMIN', 'PROBLEM_MANAGER')")
     public void approve(
             @PathVariable Long id,
-            @AuthenticationPrincipal Jwt jwt) {
-        problemService.approve(id, Long.parseLong(jwt.getSubject()));
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(required = false) UUID expectedReviewToken) {
+        problemService.approve(id, Long.parseLong(jwt.getSubject()), expectedReviewToken);
     }
 
     @PostMapping("/{id}/reject")
@@ -219,10 +231,11 @@ public class ProblemController {
     public void reject(
             @PathVariable Long id,
             @AuthenticationPrincipal Jwt jwt,
-            @Valid @RequestBody ProblemReviewRequest request) {
+            @Valid @RequestBody ProblemReviewRequest request,
+            @RequestParam(required = false) UUID expectedReviewToken) {
         problemService.reject(
                 id,
                 Long.parseLong(jwt.getSubject()),
-                request.reviewNote());
+                request.reviewNote(), expectedReviewToken);
     }
 }

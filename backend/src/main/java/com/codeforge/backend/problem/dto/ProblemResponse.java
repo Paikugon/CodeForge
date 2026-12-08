@@ -11,6 +11,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.UUID;
 
 public record ProblemResponse(
         Long id,
@@ -26,6 +27,7 @@ public record ProblemResponse(
         @JsonInclude(JsonInclude.Include.NON_NULL) String spjSource,
         ProblemStatus status,
         @JsonInclude(JsonInclude.Include.NON_NULL) String reviewNote,
+        @JsonInclude(JsonInclude.Include.NON_NULL) UUID reviewToken,
         OffsetDateTime createdAt,
         OffsetDateTime updatedAt,
         List<TagResponse> tags,
@@ -62,6 +64,7 @@ public record ProblemResponse(
                 includeAuthoringDetails ? problem.getSpjSource() : null,
                 problem.getStatus(),
                 includeAuthoringDetails ? problem.getReviewNote() : null,
+                includeAuthoringDetails ? problem.getReviewToken() : null,
                 problem.getCreatedAt(),
                 problem.getUpdatedAt(),
                 problem.getTags().stream().map(TagResponse::from).toList(),
@@ -78,7 +81,7 @@ public record ProblemResponse(
 
         return new ProblemResponse(
                 id, revisionOf, title, createdBy, slug, difficulty, description, timeLimitMs, memoryLimitMb,
-                spjEnabled, spjSource, status, reviewNote, createdAt, updatedAt, tags, testCases,
+                spjEnabled, spjSource, status, reviewNote, reviewToken, createdAt, updatedAt, tags, testCases,
                 stats.acceptedSubmissionCount(), stats.judgedSubmissionCount(),
                 stats.acceptanceRate());
     }

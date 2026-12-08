@@ -43,11 +43,16 @@ export function createProblemRevision(id: number) {
 }
 
 export type ProblemReviewAction =
-  | { type: "submit-review" | "approve" }
+  | { type: "submit-review" | "approve" | "withdraw-review" }
   | { type: "reject"; reviewNote: string };
 
-export function reviewProblem(id: number, action: ProblemReviewAction) {
-  return apiRequest<void>(`/api/problems/${id}/${action.type}`, {
+export function reviewProblem(
+  id: number,
+  action: ProblemReviewAction,
+  expectedReviewToken?: string,
+) {
+  const query = createQuery({ expectedReviewToken });
+  return apiRequest<void>(`/api/problems/${id}/${action.type}${query}`, {
     method: "POST",
     body:
       action.type === "reject"

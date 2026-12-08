@@ -47,6 +47,7 @@ export type ProblemDetail = {
   spjSource?: string;
   status: ProblemStatus;
   reviewNote?: string;
+  reviewToken?: string;
   acceptedSubmissionCount: number;
   judgedSubmissionCount: number;
   acceptanceRate: number | null;

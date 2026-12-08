@@ -28,6 +28,7 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.Set;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -471,13 +472,27 @@ public class ProblemService {
         }
 
         problem.setStatus(ProblemStatus.PENDING_REVIEW);
+        problem.setReviewToken(UUID.randomUUID());
         problem.setReviewedBy(null);
         problem.setReviewedAt(null);
         problem.setReviewNote(null);
     }
 
     @Transactional
-    public void approve(Long id, Long reviewerId) {
+    public void withdrawReview(Long id, Long authorId, UUID expectedReviewToken) {
+        Problem problem = problemRepository.findByIdForTestCaseUpdate(id)
+                .orElseThrow(() -> new ProblemNotFoundException(id));
+        if (!ProblemAccessService.isOwner(problem, authorId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "CODE_FORBIDDEN");
+        }
+        requirePendingReview(problem);
+        requireReviewVersion(problem, expectedReviewToken);
+        problem.setStatus(ProblemStatus.DRAFT);
+        problem.setReviewToken(null);
+    }
+
+    @Transactional
+    public void approve(Long id, Long reviewerId, UUID expectedReviewToken) {
         Long parentId = problemRepository.findRevisionParentId(id).orElse(null);
         Problem published = parentId == null ? null : problemRepository.findByIdForTestCaseUpdate(parentId)
                 .orElseThrow(() -> new ProblemNotFoundException(parentId));
@@ -491,6 +506,7 @@ public class ProblemService {
         if (!adminPublishingOwnDraft) {
             requirePendingReview(problem);
         }
+        requireReviewVersion(problem, expectedReviewToken);
 
         if (testCaseRepository.countByProblemId(id) == 0) {
             throw new ResponseStatusException(
@@ -577,20 +593,23 @@ public class ProblemService {
 
     private void markPublished(Problem problem, User reviewer) {
         problem.setStatus(ProblemStatus.PUBLISHED);
+        problem.setReviewToken(null);
         problem.setReviewedBy(reviewer);
         problem.setReviewedAt(OffsetDateTime.now(ZoneOffset.UTC));
         problem.setReviewNote(null);
     }
 
     @Transactional
-    public void reject(Long id, Long reviewerId, String reviewNote) {
+    public void reject(Long id, Long reviewerId, String reviewNote, UUID expectedReviewToken) {
         Problem problem = problemRepository.findByIdForTestCaseUpdate(id)
                 .orElseThrow(() -> new ProblemNotFoundException(id));
 
         User reviewer = requireReviewPermission(problem, reviewerId);
         requirePendingReview(problem);
+        requireReviewVersion(problem, expectedReviewToken);
 
         problem.setStatus(ProblemStatus.REJECTED);
+        problem.setReviewToken(null);
         problem.setReviewedBy(reviewer);
         problem.setReviewedAt(OffsetDateTime.now(ZoneOffset.UTC));
         problem.setReviewNote(reviewNote.strip());
@@ -603,6 +622,12 @@ public class ProblemService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, PROBLEM_SELF_REVIEW_FORBIDDEN);
         }
         return reviewer;
+    }
+
+    private void requireReviewVersion(Problem problem, UUID expectedReviewToken) {
+        if (expectedReviewToken != null && !expectedReviewToken.equals(problem.getReviewToken())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "CODE_PROBLEM_REVIEW_VERSION_CHANGED");
+        }
     }
 
     private void requirePendingReview(Problem problem) {

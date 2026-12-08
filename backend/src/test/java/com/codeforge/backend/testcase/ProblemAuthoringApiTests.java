@@ -321,7 +321,7 @@ class ProblemAuthoringApiTests {
     @Test
     void missingReviewerReportsUserNotFound() {
         long id = problemId();
-        var failure = assertThrows(ResponseStatusException.class, () -> problemService.approve(id, Long.MAX_VALUE));
+        var failure = assertThrows(ResponseStatusException.class, () -> problemService.approve(id, Long.MAX_VALUE, null));
         assertEquals(404, failure.getStatusCode().value());
         assertEquals("CODE_USER_NOT_FOUND", failure.getReason());
     }
@@ -357,6 +357,35 @@ class ProblemAuthoringApiTests {
         assertNotNull(published.getActiveTestCaseDirectoryId());
         assertTrue(published.isTestCasesSynced());
         verify(storageService, times(2)).writeInfo(anyString(), anyMap(), eq(false));
+    }
+
+    @Test
+    void ownerCanWithdrawAndResubmitWithoutAllowingAStaleApproval() throws Exception {
+        long id = publishMemberProblem(List.of(sample()));
+        long revisionId = createRevision(id);
+        String path = "/api/problems/" + revisionId;
+        assertEquals(204, send("POST", path + "/submit-review", null, memberToken).statusCode());
+        var firstToken = problems.findById(revisionId).orElseThrow().getReviewToken();
+        assertNotNull(firstToken);
+        assertEquals(403, send("POST", path + "/withdraw-review", null, adminToken).statusCode());
+        assertEquals(204, send("POST", path + "/withdraw-review?expectedReviewToken=" + firstToken,
+                null, memberToken).statusCode());
+        assertEquals(ProblemStatus.DRAFT, problems.findById(revisionId).orElseThrow().getStatus());
+        assertEquals(409, send("POST", path + "/approve", null, problemManagerToken).statusCode());
+
+        var payload = problemPayload();
+        payload.put("title", "Edited after withdrawal");
+        assertEquals(200, send("PUT", path, payload, memberToken).statusCode());
+        assertEquals(204, send("POST", path + "/submit-review", null, memberToken).statusCode());
+        var secondToken = problems.findById(revisionId).orElseThrow().getReviewToken();
+        assertNotEquals(firstToken, secondToken);
+        var stale = send("POST", path + "/approve?expectedReviewToken=" + firstToken, null, problemManagerToken);
+        assertEquals(409, stale.statusCode(), stale.body());
+        assertTrue(stale.body().contains("CODE_PROBLEM_REVIEW_VERSION_CHANGED"));
+        assertEquals("A plus B", problems.findById(id).orElseThrow().getTitle());
+        assertEquals(204, send("POST", path + "/approve?expectedReviewToken=" + secondToken,
+                null, problemManagerToken).statusCode());
+        assertEquals("Edited after withdrawal", problems.findById(id).orElseThrow().getTitle());
     }
 
     @Test

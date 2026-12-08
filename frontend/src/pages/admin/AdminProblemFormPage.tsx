@@ -19,6 +19,7 @@ import {
   reviewProblem,
   type ProblemReviewAction,
 } from "../../api/admin";
+import { ApiError } from "../../api/http";
 import { getTags } from "../../api/tags";
 import {
   AdminError,
@@ -51,6 +52,7 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
   const [reviewAction, setReviewAction] =
     useState<ProblemReviewAction["type"]>();
   const [reviewNote, setReviewNote] = useState("");
+  const reviewVersion = useRef<string | undefined>(undefined);
   const tabs = ["general", "statement", "judging", "test-cases"] as const;
   type EditorTab = (typeof tabs)[number];
   const [search, setSearch] = useSearchParams();
@@ -133,7 +135,17 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
   });
   const review = useMutation({
     mutationFn: (action: ProblemReviewAction) =>
-      reviewProblem(problem!.id, action),
+      reviewProblem(problem!.id, action, reviewVersion.current),
+    onError: (error) => {
+      if (!(error instanceof ApiError) || ![404, 409].includes(error.status)) {
+        return;
+      }
+      setReviewAction(undefined);
+      if (error.status === 404 && revisionOf) {
+        navigate(`/admin/problems/${revisionOf}`, { replace: true });
+      }
+      void client.invalidateQueries({ queryKey: ["admin"] });
+    },
     onSuccess: async (_result, action) => {
       if (action.type === "approve" && revisionOf) {
         void client.invalidateQueries({
@@ -158,6 +170,7 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
   const startReview = (action: ProblemReviewAction["type"]) => {
     review.reset();
     setReviewNote("");
+    reviewVersion.current = problem?.reviewToken;
     setReviewAction(action);
   };
   return (
@@ -234,6 +247,16 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
                 {t("review.submit-review")}
               </button>
             )}
+            {isOwner && problem.status === "PENDING_REVIEW" && (
+              <button
+                type="button"
+                className="button"
+                disabled={pending}
+                onClick={() => startReview("withdraw-review")}
+              >
+                {t("review.withdraw-review")}
+              </button>
+            )}
             {(canReview ||
               (isAdmin && isOwner && !revisionOf && problem.status === "DRAFT")) && (
               <button
@@ -262,6 +285,7 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
             </p>
           )}
           {revision.isError && <AdminError error={revision.error} />}
+          {!reviewAction && review.isError && <AdminError error={review.error} />}
           {problem.reviewNote && (
             <p className="admin-note" style={{ whiteSpace: "pre-wrap" }}>
               <strong>{t("review.note")}</strong>
@@ -302,7 +326,9 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
               {t(
                 revisionOf && reviewAction === "approve"
                   ? "revision.approveNote"
-                  : "review.savedVersion",
+                  : reviewAction === "withdraw-review"
+                    ? "review.withdrawNote"
+                    : "review.savedVersion",
               )}
             </p>
           )}
@@ -637,7 +663,12 @@ export default function AdminProblemFormPage({
       ) : query.isError ? (
         <AdminError error={query.error} retry={() => void query.refetch()} />
       ) : (
-        <ProblemForm key={query.data.id} problem={query.data} />
+        <ProblemForm
+          key={query.data.status === "PENDING_REVIEW"
+            ? `${query.data.id}:${query.data.reviewToken ?? "pending"}`
+            : query.data.id}
+          problem={query.data}
+        />
       )}
     </section>
   );

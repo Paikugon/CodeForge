@@ -25,6 +25,8 @@ export const adminResources = {
     review: {
       queue: "Hàng chờ duyệt",
       "submit-review": "Gửi duyệt",
+      "withdraw-review": "Rút yêu cầu duyệt",
+      withdrawNote: "Bản này sẽ quay về bản nháp để bạn chỉnh sửa và gửi duyệt lại.",
       approve: "Duyệt và xuất bản",
       reject: "Từ chối",
       note: "Lý do từ chối",
@@ -175,6 +177,7 @@ export const adminResources = {
       CODE_PASSWORD_LENGTH_INVALID: "Mật khẩu cần có 8–72 ký tự.",
       generic: "Không thể hoàn tất yêu cầu. Hãy kiểm tra kết nối và thử lại.",
       CODE_PROBLEM_ALREADY_EXISTS: "Slug đã được sử dụng.",
+      CODE_PROBLEM_REVIEW_VERSION_CHANGED: "Bản gửi duyệt đã thay đổi. Hãy xem lại trước khi quyết định.",
       CODE_PROBLEM_HAS_SUBMISSIONS: "Bài đã có submissions nên không thể xóa.",
       CODE_PROBLEM_NOT_FOUND: "Không tìm thấy bài tập.",
       CODE_PROBLEM_REVISION_REQUIRED: "Hãy chỉnh sửa thông qua bản đề xuất.",
@@ -228,6 +231,8 @@ export const adminResources = {
     review: {
       queue: "Review queue",
       "submit-review": "Submit for review",
+      "withdraw-review": "Withdraw from review",
+      withdrawNote: "This version will return to draft so you can edit and resubmit it.",
       approve: "Approve and publish",
       reject: "Reject",
       note: "Rejection reason",
@@ -378,6 +383,7 @@ export const adminResources = {
       generic:
         "Unable to complete the request. Check your connection and try again.",
       CODE_PROBLEM_ALREADY_EXISTS: "This slug is already in use.",
+      CODE_PROBLEM_REVIEW_VERSION_CHANGED: "The submitted version changed. Check it again before reviewing.",
       CODE_PROBLEM_REVISION_REQUIRED: "Use a revision to make changes.",
       CODE_PROBLEM_HAS_OPEN_REVISION: "This problem has an open revision.",
       CODE_PROBLEM_HAS_SUBMISSIONS:
