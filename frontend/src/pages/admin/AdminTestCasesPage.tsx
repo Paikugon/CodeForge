@@ -64,13 +64,15 @@ export default function AdminTestCasesPage({
   const published = problem.data?.status === "PUBLISHED";
   const isDraft =
     problem.data?.status === "DRAFT" || problem.data?.status === "REJECTED";
-  const canEdit = canManage || (isOwner && isDraft);
-  const canAdd = canEdit || (isOwner && published);
-  const canSync = canManage || (isOwner && published);
+  const revision = problem.data?.revisionOf !== undefined;
+  const canViewCases = canManage || (isOwner && isDraft);
+  const canEdit = canViewCases && !published && (!revision || isDraft);
+  const canAdd = canEdit;
+  const canSync = !revision && (canManage || (isOwner && published));
   const query = useQuery({
     queryKey: ["admin", "test-cases", id, page],
     queryFn: ({ signal }) => getTestCaseSummaries(id, page, signal),
-    enabled: valid && problem.isSuccess && active && canEdit,
+    enabled: valid && problem.isSuccess && active && canViewCases,
     retry: false,
     refetchOnWindowFocus: false,
   });
@@ -216,8 +218,8 @@ export default function AdminTestCasesPage({
           {t("refresh")}
         </button>
       </div>
-      {published && <p className="admin-note">{t("syncNote")}</p>}
-      {!canEdit && status.data && (
+      {published && <p className="admin-note">{t("revision.testCaseNote")}</p>}
+      {!canViewCases && status.data && (
         <p className="admin-note">
           {t("testCaseCount", { count: status.data.totalTestCases })}
         </p>
@@ -254,11 +256,12 @@ export default function AdminTestCasesPage({
           </Link>
         )}
       </div>
-      {(editor === null ? canAdd : canEdit && editor !== undefined) && (
+      {(editor === null ? canAdd : canViewCases && editor !== undefined) && (
         <TestCaseEditor
           key={editor ?? "new"}
           problemId={id}
           caseId={editor ?? undefined}
+          readOnly={!canEdit}
           onSaved={refresh}
           onClose={() => setEditor(undefined)}
         />
@@ -305,13 +308,13 @@ export default function AdminTestCasesPage({
           </button>
         </FloatingSelection>
       )}
-      {canEdit && query.isError && (
+      {canViewCases && query.isError && (
         <AdminError error={query.error} retry={() => void query.refetch()} />
       )}
-      {canEdit && query.isPending && (
+      {canViewCases && query.isPending && (
         <SkeletonTable columns={6} rows={7} label={t("loading")} />
       )}
-      {canEdit && query.data && (
+      {canViewCases && query.data && (
         <Table
           label={t("testCases")}
           className="admin-case-table"
@@ -333,6 +336,7 @@ export default function AdminTestCasesPage({
               <th>
                 <input
                   type="checkbox"
+                  hidden={!canEdit}
                   aria-label={t("selectAll")}
                   disabled={
                     busy || panelOpen || !rows.length || query.isFetching
@@ -368,6 +372,7 @@ export default function AdminTestCasesPage({
                   <td>
                     <input
                       type="checkbox"
+                      hidden={!canEdit}
                       aria-label={t("selectRow", { id: item.id })}
                       disabled={busy || panelOpen || query.isFetching}
                       checked={selected.includes(item.id)}
@@ -402,19 +407,21 @@ export default function AdminTestCasesPage({
                         disabled={busy || panelOpen}
                         onClick={() => setEditor(item.id)}
                       >
-                        {t("edit")}
+                        {t(canEdit ? "edit" : "revision.viewCase")}
                       </button>
-                      <button
-                        type="button"
-                        className="button danger"
-                        disabled={busy || panelOpen}
-                        onClick={() => {
-                          remove.reset();
-                          setDeleting([item.id]);
-                        }}
-                      >
-                        {t("remove")}
-                      </button>
+                      {canEdit && (
+                        <button
+                          type="button"
+                          className="button danger"
+                          disabled={busy || panelOpen}
+                          onClick={() => {
+                            remove.reset();
+                            setDeleting([item.id]);
+                          }}
+                        >
+                          {t("remove")}
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>

@@ -34,6 +34,7 @@ export type ProblemPage = Page<Problem>;
 
 export type ProblemDetail = {
   id: number;
+  revisionOf?: number;
   title: string;
   createdBy: string | null;
   slug: string;

@@ -150,11 +150,13 @@ function EditorForm({
 export default function TestCaseEditor({
   problemId,
   caseId,
+  readOnly = false,
   onSaved,
   onClose,
 }: {
   problemId: string;
   caseId?: number;
+  readOnly?: boolean;
   onSaved: () => Promise<void>;
   onClose: () => void;
 }) {
@@ -201,7 +203,7 @@ export default function TestCaseEditor({
     >
       <div className="admin-dialog-heading">
         <h2 ref={headingRef} id={titleId} tabIndex={-1}>
-          {t(caseId === undefined ? "addCase" : "editCase", { id: caseId })}
+          {t(caseId === undefined ? "addCase" : readOnly ? "revision.viewCase" : "editCase", { id: caseId })}
         </h2>
         <button
           type="button"
@@ -237,6 +239,17 @@ export default function TestCaseEditor({
           <button type="button" className="button" onClick={onClose}>
             {t("cancel")}
           </button>
+        </div>
+      ) : readOnly ? (
+        <div className="admin-form admin-content-grid">
+          <label>
+            {t("input")}
+            <textarea rows={10} value={query.data.input} readOnly />
+          </label>
+          <label>
+            {t("output")}
+            <textarea rows={10} value={query.data.expectedOutput} readOnly />
+          </label>
         </div>
       ) : (
         <EditorForm

@@ -12,7 +12,18 @@ export const adminResources = {
       REJECTED: "Bị từ chối",
       DISABLED: "Đã tắt",
     },
+    revision: {
+      open: "Tạo hoặc mở bản chỉnh sửa",
+      opening: "Đang mở bản chỉnh sửa…",
+      original: "Xem bài đang xuất bản",
+      draftNote: "Bản chỉnh sửa chỉ thay thế đề và bộ test đang dùng sau khi được duyệt.",
+      publishedNote: "Dùng bản chỉnh sửa để đề xuất thay đổi đề bài hoặc test case.",
+      testCaseNote: "Thêm, sửa hoặc xóa test case qua bản chỉnh sửa và gửi duyệt.",
+      approveNote: "Bản chỉnh sửa đã lưu sẽ thay thế đề và bộ test hiện hành sau khi đồng bộ thành công.",
+      viewCase: "Xem test case",
+    },
     review: {
+      queue: "Hàng chờ duyệt",
       "submit-review": "Gửi duyệt",
       approve: "Duyệt và xuất bản",
       reject: "Từ chối",
@@ -120,8 +131,6 @@ export const adminResources = {
     synced: "Đã đồng bộ sang judge",
     unsynced: "Chưa đồng bộ sang judge",
     sync: "Đồng bộ lại",
-    syncNote:
-      "Thay đổi test case của bài đã xuất bản sẽ tự động đồng bộ sang judge.",
     importTitle: "Import test case",
     importHint:
       "Chọn một ZIP hoặc các cặp 001.in / 001.out. UTF-8, tối đa 100 cặp; 5 MiB mỗi file, 50 MiB tổng sau giải nén. Import sẽ thêm vào các test hiện có.",
@@ -168,6 +177,8 @@ export const adminResources = {
       CODE_PROBLEM_ALREADY_EXISTS: "Slug đã được sử dụng.",
       CODE_PROBLEM_HAS_SUBMISSIONS: "Bài đã có submissions nên không thể xóa.",
       CODE_PROBLEM_NOT_FOUND: "Không tìm thấy bài tập.",
+      CODE_PROBLEM_REVISION_REQUIRED: "Hãy chỉnh sửa thông qua bản đề xuất.",
+      CODE_PROBLEM_HAS_OPEN_REVISION: "Bài đang có bản chỉnh sửa chưa được áp dụng.",
       CODE_TEST_CASE_NOT_FOUND:
         "Một test case không tồn tại hoặc không thuộc bài này.",
       CODE_REQUEST_VALIDATION_FAILED:
@@ -176,7 +187,7 @@ export const adminResources = {
       CODE_TEST_CASE_ORDER_EXHAUSTED:
         "Không còn thứ tự tự động khả dụng. Hãy chọn lại thứ tự nhỏ hơn.",
       CODE_TEST_CASE_SYNC_FAILED:
-        "Chưa thể đồng bộ test case. Dữ liệu đã lưu cần được đồng bộ lại.",
+        "Đồng bộ test case thất bại. Hãy thử lại.",
       CODE_TEST_CASE_IMPORT_TOO_LARGE:
         "Dữ liệu quá lớn: tối đa 5 MiB/file và 50 MiB/đợt sau giải nén.",
       CODE_TEST_CASE_IMPORT_COUNT: "Một đợt import cần từ 1 đến 100 cặp test.",
@@ -204,7 +215,18 @@ export const adminResources = {
       REJECTED: "Rejected",
       DISABLED: "Disabled",
     },
+    revision: {
+      open: "Create or open revision",
+      opening: "Opening revision…",
+      original: "View published problem",
+      draftNote: "This revision updates the published problem and its test cases after approval.",
+      publishedNote: "Use a revision to propose changes to the problem or its test cases.",
+      testCaseNote: "Add, edit, or remove test cases in a revision and submit it for review.",
+      approveNote: "The saved revision replaces the published version after the judge sync succeeds.",
+      viewCase: "View test case",
+    },
     review: {
+      queue: "Review queue",
       "submit-review": "Submit for review",
       approve: "Approve and publish",
       reject: "Reject",
@@ -313,7 +335,6 @@ export const adminResources = {
     synced: "Synced to judge",
     unsynced: "Not synced to judge",
     sync: "Sync again",
-    syncNote: "Test case changes to published problems sync automatically.",
     importTitle: "Import test cases",
     importHint:
       "Choose a ZIP or matching 001.in / 001.out files. UTF-8, up to 100 pairs; 5 MiB/file and 50 MiB total after decompression. Imports append to existing cases.",
@@ -357,6 +378,8 @@ export const adminResources = {
       generic:
         "Unable to complete the request. Check your connection and try again.",
       CODE_PROBLEM_ALREADY_EXISTS: "This slug is already in use.",
+      CODE_PROBLEM_REVISION_REQUIRED: "Use a revision to make changes.",
+      CODE_PROBLEM_HAS_OPEN_REVISION: "This problem has an open revision.",
       CODE_PROBLEM_HAS_SUBMISSIONS:
         "This problem has submissions and cannot be deleted.",
       CODE_PROBLEM_NOT_FOUND: "Problem not found.",
@@ -368,7 +391,7 @@ export const adminResources = {
       CODE_TEST_CASE_ORDER_EXHAUSTED:
         "No automatic order index is available. Choose a smaller order index.",
       CODE_TEST_CASE_SYNC_FAILED:
-        "Test-case syncing failed. Saved data needs to be synced again.",
+        "Test-case syncing failed. Please try again.",
       CODE_TEST_CASE_IMPORT_TOO_LARGE:
         "Import exceeds 5 MiB/file or 50 MiB/batch after decompression.",
       CODE_TEST_CASE_IMPORT_COUNT:

@@ -36,6 +36,12 @@ export function getAdminProblem(id: string, signal?: AbortSignal) {
     { signal },
   );
 }
+export function createProblemRevision(id: number) {
+  return apiRequest<ProblemDetail>(`/api/problems/${id}/revisions`, {
+    method: "POST",
+  });
+}
+
 export type ProblemReviewAction =
   | { type: "submit-review" | "approve" }
   | { type: "reject"; reviewNote: string };

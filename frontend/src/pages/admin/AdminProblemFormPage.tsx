@@ -14,6 +14,7 @@ import {
   type ProblemRequest,
 } from "../../api/problems";
 import {
+  createProblemRevision,
   getAdminProblem,
   reviewProblem,
   type ProblemReviewAction,
@@ -40,7 +41,11 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
   const isAdmin = user?.role === "ADMIN";
   const canManage = isAdmin || user?.role === "PROBLEM_MANAGER";
   const isDraft = problem?.status === "DRAFT" || problem?.status === "REJECTED";
-  const canEdit = !problem || canManage || (isOwner && isDraft);
+  const published = problem?.status === "PUBLISHED";
+  const revisionOf = problem?.revisionOf;
+  const canEdit =
+    !problem ||
+    (!published && (isDraft ? canManage || isOwner : canManage && !revisionOf));
   const canReview =
     canManage && (isAdmin || !isOwner) && problem?.status === "PENDING_REVIEW";
   const [reviewAction, setReviewAction] =
@@ -117,10 +122,26 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
         });
     },
   });
+  const revision = useMutation({
+    mutationFn: () => createProblemRevision(problem!.id),
+    onSuccess: (result) => {
+      client.setQueryData(["admin", "problem", String(result.id)], result);
+      void client.invalidateQueries({ queryKey: ["admin", "problems"] });
+      const tabQuery = activeTab === "general" ? "" : `?tab=${activeTab}`;
+      navigate(`/admin/problems/${result.id}${tabQuery}`);
+    },
+  });
   const review = useMutation({
     mutationFn: (action: ProblemReviewAction) =>
       reviewProblem(problem!.id, action),
-    onSuccess: async () => {
+    onSuccess: async (_result, action) => {
+      if (action.type === "approve" && revisionOf) {
+        void client.invalidateQueries({
+          queryKey: ["admin", "problem", String(revisionOf)],
+          refetchType: "none",
+        });
+        navigate(`/admin/problems/${revisionOf}`, { replace: true });
+      }
       await Promise.all([
         client.invalidateQueries({ queryKey: ["admin"] }),
         client.invalidateQueries({ queryKey: ["problems"] }),
@@ -131,7 +152,8 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
       setSaved(true);
     },
   });
-  const pending = mutation.isPending || review.isPending || reading > 0;
+  const pending =
+    mutation.isPending || review.isPending || revision.isPending || reading > 0;
   const fieldsDisabled = pending || !canEdit;
   const startReview = (action: ProblemReviewAction["type"]) => {
     review.reset();
@@ -187,6 +209,21 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
         <>
           <div className="admin-status">
             <span className="badge">{t(`statuses.${problem.status}`)}</span>
+            {revisionOf && (
+              <Link className="button" to={`/admin/problems/${revisionOf}`}>
+                {t("revision.original")}
+              </Link>
+            )}
+            {published && isOwner && (
+              <button
+                type="button"
+                className="button primary"
+                disabled={pending}
+                onClick={() => revision.mutate()}
+              >
+                {t(revision.isPending ? "revision.opening" : "revision.open")}
+              </button>
+            )}
             {isOwner && isDraft && (
               <button
                 type="button"
@@ -198,7 +235,7 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
               </button>
             )}
             {(canReview ||
-              (isAdmin && isOwner && problem.status === "DRAFT")) && (
+              (isAdmin && isOwner && !revisionOf && problem.status === "DRAFT")) && (
               <button
                 type="button"
                 className="button primary"
@@ -219,6 +256,12 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
               </button>
             )}
           </div>
+          {(published || revisionOf) && (
+            <p className="admin-note">
+              {t(revisionOf ? "revision.draftNote" : "revision.publishedNote")}
+            </p>
+          )}
+          {revision.isError && <AdminError error={revision.error} />}
           {problem.reviewNote && (
             <p className="admin-note" style={{ whiteSpace: "pre-wrap" }}>
               <strong>{t("review.note")}</strong>
@@ -255,7 +298,13 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
               />
             </label>
           ) : (
-            <p>{t("review.savedVersion")}</p>
+            <p>
+              {t(
+                revisionOf && reviewAction === "approve"
+                  ? "revision.approveNote"
+                  : "review.savedVersion",
+              )}
+            </p>
           )}
           {review.isError && <AdminError error={review.error} />}
         </ConfirmDialog>

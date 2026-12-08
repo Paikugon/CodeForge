@@ -84,6 +84,11 @@ export default function AdminProblemsPage() {
       <div className="admin-heading">
         <h1 id="admin-title">{title}</h1>
         <div className="admin-actions">
+          {canManage && (
+            <Link to="/admin/problems?status=PENDING_REVIEW" className="button">
+              {t("review.queue")}
+            </Link>
+          )}
           <button
             className="button"
             type="button"
