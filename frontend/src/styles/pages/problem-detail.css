@@ -965,11 +965,16 @@
   overflow-wrap: anywhere;
 }
 
-.live-run-output h4 {
-  margin: 18px 0 8px;
-  color: var(--muted);
-  font-size: 13px;
+.live-editor-panel .run-content > label,
+.live-console-output .live-run-output h4 {
+  font-size: 14px;
   font-weight: 500;
+  line-height: 20px;
+}
+
+.live-console-output .live-run-output h4 {
+  margin: 0 0 7px;
+  color: var(--muted);
 }
 
 .live-run-output pre {
@@ -1096,4 +1101,53 @@
   .live-editor-panel .run-content {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.live-editor-panel .run-content-ce {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.live-compile-error {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid #cf6577;
+  border-radius: 7px;
+}
+
+.live-compile-error h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 15px;
+}
+
+.live-compile-badge {
+  padding: 2px 6px;
+  border: 1px solid #cf6577;
+  border-radius: 5px;
+  font-size: 12px;
+}
+
+.live-compile-error p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.live-compile-error summary,
+.live-compile-input summary {
+  width: fit-content;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.live-compile-error details pre,
+.live-compile-input > label {
+  margin-top: 8px;
+}
+
+.live-compile-input > label {
+  display: block;
 }

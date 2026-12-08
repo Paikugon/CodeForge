@@ -81,6 +81,22 @@ export default function ProblemDetailPage() {
     return <ProblemDetailSkeleton label={t("problemDetail.loading")} />;
   }
 
+  const hasCompileError =
+    runMutation.isSuccess && runMutation.data.resultCode === null;
+  const customInput = (
+    <label>
+      {t("problemDetail.input")}
+      <textarea
+        aria-label={t("problemDetail.codeEditor.customInput")}
+        rows={4}
+        spellCheck={false}
+        placeholder="Enter program input…"
+        value={input}
+        onChange={(event) => setInput(event.target.value)}
+      />
+    </label>
+  );
+
   return (
     <section className="live-problem-detail">
       <Link to="/problems" className="back-link">
@@ -161,18 +177,10 @@ export default function ProblemDetailPage() {
               </span>
             </div>
 
-            <div className="run-content">
-              <label>
-                Input
-                <textarea
-                  aria-label="Custom input"
-                  rows={4}
-                  spellCheck={false}
-                  placeholder="Enter program input…"
-                  value={input}
-                  onChange={(event) => setInput(event.target.value)}
-                />
-              </label>
+            <div
+              className={hasCompileError ? "run-content run-content-ce" : "run-content"}
+            >
+              {!hasCompileError && customInput}
 
               <div className="live-console-output">
                 {runMutation.isPending ? (
@@ -189,6 +197,12 @@ export default function ProblemDetailPage() {
                   </p>
                 )}
               </div>
+              {hasCompileError && (
+                <details className="live-compile-input">
+                  <summary>{t("problemDetail.codeEditor.customInput")}</summary>
+                  {customInput}
+                </details>
+              )}
             </div>
           </div>
 

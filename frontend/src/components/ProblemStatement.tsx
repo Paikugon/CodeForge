@@ -1,5 +1,9 @@
 import { Clock, MemoryStick } from "lucide-react";
 import type { ProblemDetail } from "../types/problem";
+import Markdown from "react-markdown";
+import remarkMath from "remark-math";
+import rehypeKatex from "rehype-katex";
+import "katex/dist/katex.min.css";
 
 export default function ProblemStatement({
   problem,
@@ -50,7 +54,11 @@ export default function ProblemStatement({
       </header>
 
       <div className="live-statement-body">
-        <div className="live-problem-description">{problem.description}</div>
+        <div className="live-problem-description">
+          <Markdown remarkPlugins={[remarkMath]} rehypePlugins={[rehypeKatex]}>
+            {problem.description}
+          </Markdown>
+        </div>
 
         {samples.length > 0 && (
           <section className="live-problem-examples">
