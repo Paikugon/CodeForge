@@ -27,4 +27,14 @@ The API listens on port `8081`. Flyway applies migrations at startup. Continue w
 
 ### PostgreSQL on Windows with the backend in WSL2
 
-For PostgreSQL installed on Windows, set your database host, port, and credentials in `.env` and follow the commands above. The `start-dev.sh` script targets a WSL2 setup that uses the default gateway and loads the judge token from `~/projects/OnlineJudgeDeploy/.env`. For the bundled Compose database, use the Maven command above to keep `DB_HOST=127.0.0.1`.
+If PostgreSQL is installed on Windows, use this setup for a backend running in WSL2. In `backend/.env`, set `DB_NAME`, `DB_USERNAME`, and `DB_PASSWORD` for the Windows database. Set `DB_PORT=5432` if PostgreSQL uses the default port. Set `JWT_SECRET` and point `JUDGE_STORAGE_PATH` to the host directory mounted at `/test_case`.
+
+Run this from `backend/` in WSL2.
+
+```bash
+./start-dev.sh
+```
+
+The script uses the WSL default gateway as `DB_HOST` and reads `JUDGE_SERVER_TOKEN` from `~/projects/OnlineJudgeDeploy/.env`. If running Maven directly returns `Connection to localhost:5432 refused`, check the `DB_HOST` passed to the backend. If it uses `localhost`, run the script to use the WSL gateway. This error occurs during connection, before Flyway validates migrations.
+
+For the bundled Compose database on the same host as the backend, keep `DB_HOST=127.0.0.1` and `DB_PORT=5433` and use the Maven command above.
