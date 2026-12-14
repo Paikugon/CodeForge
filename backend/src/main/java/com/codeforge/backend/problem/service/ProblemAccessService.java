@@ -40,6 +40,21 @@ public class ProblemAccessService {
                 .orElse(false);
     }
 
+    @Transactional(readOnly = true)
+    public boolean canManagePublic(Long id, Authentication authentication) {
+        return canManageProblems(authentication) && problemRepository.findById(id)
+                .map(problem -> !problem.isPrivateProblem()).orElse(true);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean canReadTestCases(Long id, Authentication authentication) {
+        return problemRepository.findById(id)
+                .map(problem -> canEditOwnedDraft(problem, authentication)
+                        || (problem.isPrivateProblem() && problem.getStatus() == ProblemStatus.READY
+                                && isOwner(problem, authentication)))
+                .orElse(false);
+    }
+
     public static boolean canManageProblems(Authentication authentication) {
         return authentication != null && authentication.getAuthorities().stream()
                 .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority())

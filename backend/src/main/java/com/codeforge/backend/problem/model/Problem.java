@@ -11,6 +11,7 @@ import org.hibernate.annotations.Generated;
 import org.hibernate.generator.EventType;
 
 import com.codeforge.backend.problem.enums.ProblemDifficulty;
+import com.codeforge.backend.problem.enums.ProblemVisibility;
 import com.codeforge.backend.tag.model.Tag;
 import com.codeforge.backend.user.model.User;
 import com.codeforge.backend.problem.enums.ProblemStatus;
@@ -83,6 +84,23 @@ public class Problem {
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 30)
     private ProblemStatus status = ProblemStatus.DRAFT;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 12, updatable = false)
+    private ProblemVisibility visibility = ProblemVisibility.PUBLIC;
+
+    public ProblemVisibility getVisibility() {
+        return visibility;
+    }
+
+    public boolean isPrivateProblem() {
+        return visibility == ProblemVisibility.PRIVATE;
+    }
+
+    public void makePrivate() {
+        if (id != null || createdBy == null) throw new IllegalStateException("Private drafts require an author");
+        visibility = ProblemVisibility.PRIVATE;
+    }
 
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(name = "problem_tags", joinColumns = @JoinColumn(name = "problem_id"), inverseJoinColumns = @JoinColumn(name = "tag_id"))

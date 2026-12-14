@@ -224,7 +224,7 @@ public class TestCaseService {
                         HttpStatus.NOT_FOUND,
                         PROBLEM_NOT_FOUND));
 
-        boolean canManageProblems = ProblemAccessService.canManageProblems(authentication);
+        boolean canManageProblems = !problem.isPrivateProblem() && ProblemAccessService.canManageProblems(authentication);
         boolean ownerCanChange = addingTestCases
                 ? ProblemAccessService.canAddOwnedTestCases(problem, authentication)
                 : ProblemAccessService.canEditOwnedDraft(problem, authentication);

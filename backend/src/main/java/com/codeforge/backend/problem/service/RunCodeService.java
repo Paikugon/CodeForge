@@ -33,8 +33,14 @@ public class RunCodeService {
     }
 
     public RunCodeResponse run(Long problemId, RunCodeRequest request, boolean isAdmin) {
+        return run(problemId, request, isAdmin, null);
+    }
+
+    public RunCodeResponse run(Long problemId, RunCodeRequest request, boolean isAdmin, Long userId) {
         Problem problem = problemRepository.findById(problemId)
-                .filter(problemEntity -> isAdmin || problemEntity.getStatus() == ProblemStatus.PUBLISHED)
+                .filter(p -> p.isPrivateProblem()
+                        ? ProblemAccessService.isOwner(p, userId) && p.getStatus() != ProblemStatus.DISABLED
+                        : isAdmin || p.getStatus() == ProblemStatus.PUBLISHED)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, PROBLEM_NOT_FOUND));
 

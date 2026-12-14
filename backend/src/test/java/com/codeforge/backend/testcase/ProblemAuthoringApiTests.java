@@ -1,6 +1,8 @@
 package com.codeforge.backend.testcase;
 
 import com.codeforge.backend.judge.service.TestCaseStorageService;
+import com.codeforge.backend.judge.service.JudgeService;
+import com.codeforge.backend.judge.dto.RunCodeResult;
 import com.codeforge.backend.problem.enums.ProblemStatus;
 import com.codeforge.backend.problem.model.Problem;
 import com.codeforge.backend.problem.service.ProblemAccessService;
@@ -48,6 +50,7 @@ class ProblemAuthoringApiTests {
     @Autowired private ProblemService problemService;
     @Autowired private TestCaseService testCaseService;
     @Autowired private ObjectMapper mapper;
+    @MockitoBean private JudgeService judge;
     @MockitoBean private TestCaseStorageService storageService;
     private final HttpClient client = HttpClient.newHttpClient();
     private String adminToken;
@@ -649,6 +652,96 @@ class ProblemAuthoringApiTests {
 
     private long problemId() {
         return problems.saveAndFlush(new Problem("Existing", "existing", "Description", 1000, 256)).getId();
+    }
+
+    private long privateProblem(String token, boolean withCases) throws Exception {
+        var payload = problemPayload();
+        payload.put("visibility", "PRIVATE");
+        if (withCases) payload.put("testCases", List.of(sample(), hidden()));
+        var result = send("POST", "/api/problems", payload, token);
+        assertEquals(201, result.statusCode(), result.body());
+        var body = mapper.readTree(result.body());
+        assertEquals("PRIVATE", body.get("visibility").asString());
+        assertEquals("DRAFT", body.get("status").asString());
+        return body.get("id").asLong();
+    }
+
+    @Test
+    void privateProblemsAreOnlyAccessibleToTheirAuthor() throws Exception {
+        long id = privateProblem(memberToken, true);
+        String path = "/api/problems/" + id;
+        String authored = "/api/problems/me/authored?visibility=PRIVATE&size=1";
+        var own = mapper.readTree(send("GET", authored, null, memberToken).body());
+        assertEquals(1, own.get("totalElements").asInt());
+        assertEquals("PRIVATE", own.at("/content/0/visibility").asString());
+        assertEquals(200, send("GET", path, null, memberToken).statusCode());
+        assertEquals(404, send("GET", path, null, null).statusCode());
+        var run = Map.of("language", "python", "sourceCode", "print(1)", "input", "");
+        for (String other : List.of(adminToken, problemManagerToken, token("other", "USER"))) {
+            assertEquals(0, mapper.readTree(send("GET", "/api/problems", null, other).body())
+                    .get("totalElements").asInt());
+            assertEquals(0, mapper.readTree(send("GET", authored, null, other).body()).get("totalElements").asInt());
+            assertEquals(404, send("GET", path, null, other).statusCode());
+            assertEquals(403, send("GET", path + "/authoring", null, other).statusCode());
+            assertEquals(403, send("GET", casesPath(id), null, other).statusCode());
+            assertEquals(403, send("GET", casesPath(id) + "/status", null, other).statusCode());
+            assertEquals(403, send("POST", casesPath(id), hidden(), other).statusCode());
+            assertEquals(403, send("POST", casesPath(id) + "/sync", null, other).statusCode());
+            assertEquals(403, send("PUT", path, problemPayload(), other).statusCode());
+            assertEquals(403, send("DELETE", path, null, other).statusCode());
+            assertEquals(404, send("POST", path + "/ready", null, other).statusCode());
+            assertEquals(404, send("POST", path + "/run", run, other).statusCode());
+        }
+        when(judge.run("python", "print(1)", "", 1000, 256))
+                .thenReturn(new RunCodeResult(0, "1", 0, 1, 1, null));
+        assertEquals(200, send("POST", path + "/run", run, memberToken).statusCode());
+        assertEquals(204, send("DELETE", path, null, memberToken).statusCode());
+    }
+
+    @Test
+    void readyRequiresSuccessfulSyncAndReopeningBeforeChanges() throws Exception {
+        long id = privateProblem(memberToken, false);
+        String path = "/api/problems/" + id;
+        assertEquals(400, send("POST", path + "/ready", null, memberToken).statusCode());
+        assertEquals(201, send("POST", casesPath(id), hidden(), memberToken).statusCode());
+        doThrow(new IOException("Storage unavailable")).doNothing()
+                .when(storageService).writeInfo(anyString(), anyMap(), eq(false));
+        assertEquals(503, send("POST", path + "/ready", null, memberToken).statusCode());
+        assertEquals(ProblemStatus.DRAFT, problems.findById(id).orElseThrow().getStatus());
+        assertEquals(204, send("POST", path + "/ready", null, memberToken).statusCode());
+        var ready = problems.findById(id).orElseThrow();
+        assertEquals(ProblemStatus.READY, ready.getStatus());
+        assertTrue(ready.isTestCasesSynced());
+        assertEquals(200, send("GET", casesPath(id), null, memberToken).statusCode());
+        assertEquals(403, send("POST", casesPath(id), hidden(), memberToken).statusCode());
+        assertEquals(403, send("PUT", path, problemPayload(), memberToken).statusCode());
+        assertEquals(404, send("POST", "/api/submissions", Map.of("problemId", id,
+                "language", "python", "sourceCode", "print(1)"), adminToken).statusCode());
+        assertEquals(204, send("POST", path + "/reopen-draft", null, memberToken).statusCode());
+        assertEquals(200, send("PUT", path, problemPayload(), memberToken).statusCode());
+        var payload = problemPayload();
+        payload.put("visibility", "PUBLIC");
+        assertEquals(409, send("PUT", path, payload, memberToken).statusCode());
+    }
+
+    @Test
+    void privateAdminDraftCannotBePublishedDirectlyAndPublicCopyIsIndependent() throws Exception {
+        long id = privateProblem(adminToken, true);
+        String path = "/api/problems/" + id;
+        assertEquals(404, send("POST", path + "/approve", null, adminToken).statusCode());
+        assertEquals(409, send("POST", path + "/submit-review", null, adminToken).statusCode());
+        assertEquals(204, send("POST", path + "/ready", null, adminToken).statusCode());
+        var copy = send("POST", path + "/public-draft", Map.of("slug", "public-copy"), adminToken);
+        assertEquals(201, copy.statusCode(), copy.body());
+        var body = mapper.readTree(copy.body());
+        assertEquals("PUBLIC", body.get("visibility").asString());
+        assertEquals("DRAFT", body.get("status").asString());
+        long copyId = body.get("id").asLong();
+        assertNotEquals(id, copyId);
+        assertEquals(2, testCases.countByProblemId(copyId));
+        assertEquals(204, send("POST", "/api/problems/" + copyId + "/submit-review", null, adminToken).statusCode());
+        assertEquals(ProblemStatus.READY, problems.findById(id).orElseThrow().getStatus());
+        assertEquals(404, send("GET", path, null, problemManagerToken).statusCode());
     }
 
     private Map<String, Object> problemPayload() {
