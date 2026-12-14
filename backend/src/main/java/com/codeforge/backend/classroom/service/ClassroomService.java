@@ -24,10 +24,11 @@ import com.codeforge.backend.classroom.repository.ClassroomMemberRepository;
 import com.codeforge.backend.classroom.repository.ClassroomRepository;
 import com.codeforge.backend.user.model.User;
 import com.codeforge.backend.user.repository.UserRepository;
-import java.util.List;
+import java.time.OffsetDateTime;
 import java.util.Objects;
 import java.util.UUID;
-import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -79,12 +80,12 @@ public class ClassroomService {
         return room;
     }
 
-    public List<Classroom> browse(String search, int page) {
-        return repository.browse("%" + search + "%", PageRequest.of(page, 50));
+    public Page<Classroom> browse(String search, Pageable pageable) {
+        return repository.browse("%" + search + "%", pageable);
     }
 
-    public List<Classroom> mine(long user) {
-        return repository.mine(user);
+    public Page<Classroom> mine(long user, Pageable pageable) {
+        return repository.mine(user, pageable);
     }
 
     public Classroom detail(long id, long user) {
@@ -124,9 +125,9 @@ public class ClassroomService {
         log(id, user, next.name(), null);
     }
 
-    public List<ClassroomMemberResponse> members(long id, long user) {
+    public Page<ClassroomMemberResponse> members(long id, long user, Pageable pageable) {
         ClassroomRole role = access.requireMember(id, user);
-        return members.members(id, role == OWNER || role == TEACHER);
+        return members.members(id, role == OWNER || role == TEACHER, pageable);
     }
 
     public void changeRole(long id, long user, long target, ClassroomRole role) {
@@ -195,13 +196,13 @@ public class ClassroomService {
         return invites.findByCode(code).orElseThrow(ClassroomAccessService::missing);
     }
 
-    public List<ClassroomInvite> inbox(long user) {
-        return invites.inbox(user).stream().filter(i -> i.valid(user)).toList();
+    public Page<ClassroomInvite> inbox(long user, Pageable pageable) {
+        return invites.inbox(user, OffsetDateTime.now(), pageable);
     }
 
-    public List<ClassroomInvite> invites(long id, long user) {
+    public Page<ClassroomInvite> invites(long id, long user, Pageable pageable) {
         access.manager(id, user);
-        return invites.findByClassroomIdOrderByIdDesc(id);
+        return invites.findByClassroomIdOrderByIdDesc(id, pageable);
     }
 
     public void revoke(long id, long user, long key) {
@@ -262,9 +263,9 @@ public class ClassroomService {
         return new AdmissionResponse(id, "PENDING");
     }
 
-    public List<JoinRequestResponse> requests(long id, long user) {
+    public Page<JoinRequestResponse> requests(long id, long user, Pageable pageable) {
         access.manager(id, user);
-        return requests.requests(id);
+        return requests.requests(id, pageable);
     }
 
     public void decide(long id, long user, long request, boolean approve) {
@@ -282,8 +283,8 @@ public class ClassroomService {
         }
     }
 
-    public List<ClassroomAuditResponse> events(long id, long user) {
+    public Page<ClassroomAuditResponse> events(long id, long user, Pageable pageable) {
         if (access.requireMember(id, user) != OWNER) throw denied();
-        return audit.findTop100ByClassroomIdOrderByIdDesc(id);
+        return audit.findByClassroomIdOrderByIdDesc(id, pageable);
     }
 }

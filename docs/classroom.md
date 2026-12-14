@@ -2,6 +2,12 @@
 
 API dùng tiền tố `/api/classrooms`. Chỉ danh sách công khai và thông tin cơ bản của lớp công khai hoặc không niêm yết cho phép truy cập ẩn danh. Các thao tác khác cần JWT. Quyền trong lớp lấy từ bảng `classroom_members`.
 
+## Phân trang
+
+Các API GET liệt kê lớp công khai, lớp của tôi, thành viên, yêu cầu tham gia, mã mời của lớp, lời mời trực tiếp và nhật ký đều nhận `page` (từ 0, mặc định 0) và `size` (1–100, mặc định 20). Tham số không hợp lệ trả HTTP 400.
+
+Phản hồi là một đối tượng. Client đọc danh sách từ `content` thay cho mảng ở cấp gốc. Các trường `number`, `size`, `totalElements` và `totalPages` cho biết trang hiện tại, kích thước trang, tổng số kết quả và tổng số trang sau khi lọc.
+
 ## Tạo và tìm lớp
 
 Gửi `POST /api/classrooms` với nội dung tối thiểu `{"name":"C++ cơ bản"}`. Lớp mới mặc định dùng `PRIVATE`, `INVITE_ONLY`, bảng xếp hạng `DISABLED` và không giới hạn số thành viên. Người tạo là `OWNER`.
@@ -19,7 +25,7 @@ Ví dụ lớp công khai có xét duyệt
 }
 ```
 
-- `GET /api/classrooms?search=C&page=0` trả tối đa 50 lớp công khai đang hoạt động mỗi trang.
+- `GET /api/classrooms?search=C&page=0&size=20` tìm lớp công khai đang hoạt động theo tên.
 - `GET /me` trả các lớp đang tham gia, gồm lớp đã lưu trữ.
 - `GET /{id}` trả thông tin lớp. Lớp `UNLISTED` truy cập được qua đường dẫn.
 - `PUT /{id}` cập nhật thông tin. Giáo viên được sửa tên, mô tả và `coverUrl`. Chỉ chủ lớp được đổi chính sách. Khi chủ lớp gửi PUT, bỏ trống `capacity` sẽ bỏ giới hạn. Sức chứa tính cả chủ lớp và giáo viên.
@@ -38,5 +44,5 @@ Ví dụ lớp công khai có xét duyệt
 - Chủ lớp dùng `PATCH /{id}/members/{userId}/role` với `{"role":"TEACHER"}`, `ASSISTANT` hoặc `STUDENT`. Dùng `POST /{id}/transfer-ownership` với `{"userId":42}` để chuyển quyền cho thành viên đang hoạt động. Chủ cũ trở thành giáo viên.
 - `POST /{id}/leave` để rời lớp. Chủ lớp phải chuyển quyền trước.
 - `DELETE /{id}/members/{userId}` xóa thành viên. `POST /{id}/members/{userId}/ban` cấm và `/unban` gỡ cấm. Giáo viên chỉ quản lý học viên. Người được gỡ cấm phải tham gia lại.
-- Chủ lớp dùng `POST /{id}/archive` để lưu trữ, `POST /{id}/restore` để mở lại và `DELETE /{id}` để xóa mềm. `GET /{id}/audit-logs` trả tối đa 100 sự kiện mới nhất.
+- Chủ lớp dùng `POST /{id}/archive` để lưu trữ, `POST /{id}/restore` để mở lại và `DELETE /{id}` để xóa mềm. `GET /{id}/audit-logs` trả các sự kiện theo thứ tự mới nhất trước.
 - ADMIN dùng `POST /{id}/suspend` để đình chỉ lớp đang hoạt động và `POST /{id}/unsuspend` để mở lại. Vai trò hệ thống không tự cấp quyền xem danh sách thành viên.

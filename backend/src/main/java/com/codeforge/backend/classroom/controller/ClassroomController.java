@@ -12,14 +12,16 @@ import com.codeforge.backend.classroom.dto.TransferOwnershipRequest;
 import com.codeforge.backend.classroom.model.Classroom;
 import com.codeforge.backend.classroom.model.ClassroomInvite;
 import com.codeforge.backend.classroom.service.ClassroomService;
+import com.codeforge.backend.common.pagination.PaginationValidator;
 import jakarta.validation.Valid;
-import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.server.ResponseStatusException;
 
 import static com.codeforge.backend.classroom.enums.ClassroomStatus.*;
 import static com.codeforge.backend.classroom.enums.MemberAction.*;
@@ -37,11 +39,21 @@ public class ClassroomController {
         return jwt == null ? -1 : Long.parseLong(jwt.getSubject());
     }
 
+    private Pageable pagination(String page, String size) {
+        PaginationValidator.validate(page, size, 100);
+        int number = page == null ? 0 : Integer.parseInt(page);
+        int limit = size == null ? 20 : Integer.parseInt(size);
+        if ((long) number * limit > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException("CODE_INVALID_PAGE_PARAMETER");
+        }
+        return PageRequest.of(number, limit);
+    }
+
     @GetMapping
-    public List<Classroom> browse(@RequestParam(defaultValue = "") String search,
-            @RequestParam(defaultValue = "0") int page) {
-        if (page < 0) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "CODE_INVALID_PAGE");
-        return service.browse(search, page);
+    public Page<Classroom> browse(@RequestParam(defaultValue = "") String search,
+            @RequestParam(required = false) String page,
+            @RequestParam(required = false) String size) {
+        return service.browse(search, pagination(page, size));
     }
 
     @PostMapping
@@ -52,8 +64,10 @@ public class ClassroomController {
     }
 
     @GetMapping("/me")
-    public List<Classroom> mine(@AuthenticationPrincipal Jwt jwt) {
-        return service.mine(user(jwt));
+    public Page<Classroom> mine(@AuthenticationPrincipal Jwt jwt,
+            @RequestParam(required = false) String page,
+            @RequestParam(required = false) String size) {
+        return service.mine(user(jwt), pagination(page, size));
     }
 
     @GetMapping("/{id}")
@@ -107,9 +121,11 @@ public class ClassroomController {
     }
 
     @GetMapping("/{id}/members")
-    public List<ClassroomMemberResponse> members(@PathVariable long id,
-            @AuthenticationPrincipal Jwt jwt) {
-        return service.members(id, user(jwt));
+    public Page<ClassroomMemberResponse> members(@PathVariable long id,
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(required = false) String page,
+            @RequestParam(required = false) String size) {
+        return service.members(id, user(jwt), pagination(page, size));
     }
 
     @PostMapping("/{id}/transfer-ownership")
@@ -169,14 +185,18 @@ public class ClassroomController {
     }
 
     @GetMapping("/{id}/invites")
-    public List<ClassroomInvite> invites(@PathVariable long id,
-            @AuthenticationPrincipal Jwt jwt) {
-        return service.invites(id, user(jwt));
+    public Page<ClassroomInvite> invites(@PathVariable long id,
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(required = false) String page,
+            @RequestParam(required = false) String size) {
+        return service.invites(id, user(jwt), pagination(page, size));
     }
 
     @GetMapping("/me/invites")
-    public List<ClassroomInvite> inbox(@AuthenticationPrincipal Jwt jwt) {
-        return service.inbox(user(jwt));
+    public Page<ClassroomInvite> inbox(@AuthenticationPrincipal Jwt jwt,
+            @RequestParam(required = false) String page,
+            @RequestParam(required = false) String size) {
+        return service.inbox(user(jwt), pagination(page, size));
     }
 
     @DeleteMapping("/{id}/invites/{key}")
@@ -206,9 +226,11 @@ public class ClassroomController {
     }
 
     @GetMapping("/{id}/join-requests")
-    public List<JoinRequestResponse> requests(@PathVariable long id,
-            @AuthenticationPrincipal Jwt jwt) {
-        return service.requests(id, user(jwt));
+    public Page<JoinRequestResponse> requests(@PathVariable long id,
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(required = false) String page,
+            @RequestParam(required = false) String size) {
+        return service.requests(id, user(jwt), pagination(page, size));
     }
 
     @PostMapping("/{id}/join-requests/{request}/approve")
@@ -228,8 +250,10 @@ public class ClassroomController {
     }
 
     @GetMapping("/{id}/audit-logs")
-    public List<ClassroomAuditResponse> events(@PathVariable long id,
-            @AuthenticationPrincipal Jwt jwt) {
-        return service.events(id, user(jwt));
+    public Page<ClassroomAuditResponse> events(@PathVariable long id,
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(required = false) String page,
+            @RequestParam(required = false) String size) {
+        return service.events(id, user(jwt), pagination(page, size));
     }
 }

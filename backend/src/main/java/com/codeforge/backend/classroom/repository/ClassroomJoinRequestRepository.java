@@ -2,8 +2,9 @@ package com.codeforge.backend.classroom.repository;
 
 import com.codeforge.backend.classroom.dto.JoinRequestResponse;
 import com.codeforge.backend.classroom.model.ClassroomJoinRequest;
-import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
@@ -18,5 +19,5 @@ public interface ClassroomJoinRequestRepository extends JpaRepository<ClassroomJ
             from ClassroomJoinRequest r join User u on u.id = r.userId
             where r.classroomId = :id order by r.id
             """)
-    List<JoinRequestResponse> requests(long id);
+    Page<JoinRequestResponse> requests(long id, Pageable pageable);
 }

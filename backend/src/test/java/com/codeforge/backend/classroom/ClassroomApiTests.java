@@ -68,14 +68,14 @@ class ClassroomApiTests {
         var room = call(201, "POST", "", Map.of("name", "Private"), owner);
         String path = "/" + room.get("id").asLong();
         assertEquals("PRIVATE", room.get("visibility").asString());
-        assertEquals(0, call(200, "GET", "", null, null).size());
+        assertEquals(0, call(200, "GET", "", null, null).get("content").size());
         call(404, "GET", path, null, manager);
         call(403, "POST", path+"/join", null, student);
         call(403, "POST", path+"/leave", null, owner);
         var invite = call(201, "POST", path+"/invites", Map.of("targetUserId", studentId), owner);
         var code = Map.of("code", invite.get("code").asString());
         call(403, "POST", "/join-by-code", code, manager);
-        assertEquals(1, call(200, "GET", "/me/invites", null, student).size());
+        assertEquals(1, call(200, "GET", "/me/invites", null, student).get("content").size());
         call(200, "GET", path, null, student);
         call(200, "POST", "/join-by-code", code, student);
         call(403, "POST", path+"/invites", Map.of(), student);
@@ -95,7 +95,7 @@ class ClassroomApiTests {
         call(200, "POST", path+"/join", null, student);
         call(409, "POST", path+"/join", null, student);
         String requests = "/join-requests";
-        long key = call(200, "GET", path+requests, null, owner).get(0).get("id").asLong();
+        long key = call(200, "GET", path+requests, null, owner).get("content").get(0).get("id").asLong();
         String approve = requests+"/"+key+"/approve";
         call(404, "POST", other+approve, null, owner);
         call(403, "POST", path+approve, null, manager);
@@ -141,7 +141,7 @@ class ClassroomApiTests {
             var b = pool.submit(() -> send("POST", ROOT+path+"/join", null, manager).statusCode());
             assertEquals(List.of(200, 409), List.of(a.get(), b.get()).stream().sorted().toList());
         }
-        assertEquals(2, call(200, "GET", path+"/members", null, owner).size());
+        assertEquals(2, call(200, "GET", path+"/members", null, owner).get("content").size());
     }
 
     @Test
@@ -163,10 +163,10 @@ class ClassroomApiTests {
         String path = create("APPROVAL_REQUIRED", 3);
         call(200, "POST", path+"/join", null, student);
         String requests = path+"/join-requests";
-        long key = call(200, "GET", requests, null, owner).get(0).get("id").asLong();
+        long key = call(200, "GET", requests, null, owner).get("content").get(0).get("id").asLong();
         call(204, "POST", requests+"/"+key+"/reject", null, owner);
         call(200, "POST", path+"/join", null, student);
-        key = call(200, "GET", requests, null, owner).get(0).get("id").asLong();
+        key = call(200, "GET", requests, null, owner).get("content").get(0).get("id").asLong();
         call(204, "POST", requests+"/"+key+"/approve", null, owner);
         String member = path+"/members/"+studentId;
         call(204, "PATCH", member+"/role", Map.of("role", "ASSISTANT"), owner);
@@ -187,9 +187,58 @@ class ClassroomApiTests {
             var b = pool.submit(() -> send("POST", ROOT + "/join-by-code", code, manager).statusCode());
             assertEquals(List.of(200, 403), List.of(a.get(), b.get()).stream().sorted().toList());
         }
-        assertEquals(2, call(200, "GET", path + "/members", null, owner).size());
-        assertEquals(1, call(200, "GET", path + "/invites", null, owner).get(0).get("uses").asInt());
-        assertEquals(1, call(200, "GET", "/me", null, owner).size());
+        assertEquals(2, call(200, "GET", path + "/members", null, owner).get("content").size());
+        assertEquals(1, call(200, "GET", path + "/invites", null, owner).get("content").get(0).get("uses").asInt());
+        assertEquals(1, call(200, "GET", "/me", null, owner).get("content").size());
+    }
+
+    private void assertTwoPages(String path, String token, String key) throws Exception {
+        var first = call(200, "GET", path + "?size=1", null, token);
+        var second = call(200, "GET", path + "?size=1&page=1", null, token);
+        assertEquals(2, first.get("totalElements").asInt(), path);
+        assertEquals(2, first.get("totalPages").asInt(), path);
+        assertEquals(1, second.get("number").asInt(), path);
+        assertEquals(1, first.get("content").size(), path);
+        assertEquals(1, second.get("content").size(), path);
+        assertNotEquals(first.get("content").get(0).get(key), second.get("content").get(0).get(key), path);
+    }
+
+    @Test
+    void paginatesAllClassroomListsAndCountsOnlyVisibleRows() throws Exception {
+        String open = create("OPEN", 3);
+        String approval = create("APPROVAL_REQUIRED", 3);
+        call(201, "POST", "", Map.of("name", "Private"), manager);
+        assertTwoPages("", null, "id");
+        assertTwoPages("/me", owner, "id");
+        call(200, "POST", open + "/join", null, manager);
+        assertTwoPages(open + "/members", manager, "userId");
+        assertTwoPages(open + "/audit-logs", owner, "id");
+        for (String applicant : List.of(student, manager)) {
+            call(200, "POST", approval + "/join", null, applicant);
+        }
+        assertTwoPages(approval + "/join-requests", owner, "id");
+        var target = Map.of("targetUserId", studentId);
+        call(201, "POST", open + "/invites", target, owner);
+        call(201, "POST", open + "/invites", target, owner);
+        assertTwoPages(open + "/invites", owner, "id");
+        var expired = call(201, "POST", approval + "/invites", target, owner);
+        jdbc.update("update classroom_invites set expires_at = current_timestamp where id = ?",
+                expired.get("id").asLong());
+        var used = call(201, "POST", approval + "/invites", target, owner);
+        call(200, "POST", "/join-by-code", Map.of("code", used.get("code").asString()), student);
+        assertTwoPages("/me/invites", student, "id");
+    }
+
+    @Test
+    void validatesPaginationAndKeepsTotalsBeyondLastPage() throws Exception {
+        create("OPEN", 2);
+        for (String query : List.of("page=-1", "page=x", "size=0", "size=101", "size=x")) {
+            call(400, "GET", "?" + query, null, null);
+        }
+        var page = call(200, "GET", "?page=1", null, null);
+        assertEquals(20, page.get("size").asInt());
+        assertEquals(1, page.get("totalElements").asInt());
+        assertEquals(0, page.get("content").size());
     }
 
     private String token(String username, String role) {
