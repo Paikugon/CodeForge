@@ -46,13 +46,13 @@ public class ClassroomAccessService {
         return role;
     }
 
-    ClassroomRole manager(long id, long user) {
+    public ClassroomRole manager(long id, long user) {
         ClassroomRole role = requireMember(id, user);
         if (role != OWNER && role != TEACHER) throw denied();
         return role;
     }
 
-    Classroom active(long id) {
+    public Classroom active(long id) {
         Classroom room = room(id, true);
         if (room.getStatus() != ClassroomStatus.ACTIVE) throw conflict("INACTIVE");
         return room;

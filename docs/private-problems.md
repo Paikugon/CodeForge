@@ -35,4 +35,4 @@ Quyền quản lý đề toàn hệ thống không cấp quyền truy cập đ�
 
 Bản sao công khai nằm trong phạm vi quản lý của người duyệt ngay khi tạo. Kiểm tra lại nội dung và testcase, sau đó gửi `POST /api/problems/{id-moi}/submit-review` theo [quy trình duyệt đề](problem-review.md).
 
-Ở Phase 2A, đề riêng chưa được giao cho lớp. API nộp tự do `POST /api/submissions` từ chối mọi đề riêng.
+Từ Phase 2B, tác giả có thể giao đề riêng đã sẵn sàng qua [bài tập trong lớp](assignments.md). API nộp tự do `POST /api/submissions` từ chối mọi đề riêng.

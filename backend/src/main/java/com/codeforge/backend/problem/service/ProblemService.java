@@ -1,5 +1,6 @@
 package com.codeforge.backend.problem.service;
 
+import com.codeforge.backend.assignment.repository.AssignmentProblemRepository;
 import com.codeforge.backend.problem.dto.ProblemRequest;
 import com.codeforge.backend.problem.dto.ProblemListResponse;
 import com.codeforge.backend.problem.dto.ProblemResponse;
@@ -56,6 +57,7 @@ import static com.codeforge.backend.common.error.ErrorCode.USER_NOT_FOUND;
 public class ProblemService {
 
     private final ProblemRepository problemRepository;
+    private final AssignmentProblemRepository assignmentProblems;
     private final TestCaseRepository testCaseRepository;
     private final ApplicationEventPublisher eventPublisher;
     private final SubmissionRepository submissionRepository;
@@ -66,6 +68,7 @@ public class ProblemService {
 
     public ProblemService(
             ProblemRepository problemRepository,
+            AssignmentProblemRepository assignmentProblems,
             TestCaseRepository testCaseRepository,
             ApplicationEventPublisher eventPublisher,
             SubmissionRepository submissionRepository,
@@ -74,6 +77,7 @@ public class ProblemService {
             TestCaseSyncService testCaseSyncService,
             UserRepository userRepository) {
         this.problemRepository = problemRepository;
+        this.assignmentProblems = assignmentProblems;
         this.testCaseRepository = testCaseRepository;
         this.eventPublisher = eventPublisher;
         this.submissionRepository = submissionRepository;
@@ -343,12 +347,20 @@ public class ProblemService {
         problem.setStatus(ProblemStatus.READY);
     }
 
+    private void requireUnusedByAssignments(Long id) {
+        assignmentProblems.detachFromDeletedClassrooms(id);
+        if (assignmentProblems.existsByProblemId(id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "CODE_PROBLEM_IN_ASSIGNMENT");
+        }
+    }
+
     @Transactional
     public void reopenDraft(Long id, long userId) {
         Problem problem = privateProblemForUpdate(id, userId);
         if (problem.getStatus() != ProblemStatus.READY) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "CODE_INVALID_PROBLEM_STATUS");
         }
+        requireUnusedByAssignments(id);
         problem.setStatus(ProblemStatus.DRAFT);
     }
 
@@ -405,6 +417,7 @@ public class ProblemService {
         if (problemRepository.findByRevisionOf(id).isPresent()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "CODE_PROBLEM_HAS_OPEN_REVISION");
         }
+        requireUnusedByAssignments(id);
         if (submissionRepository.existsByProblemId(id)) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
