@@ -160,6 +160,18 @@ class AssignmentApiTests {
     }
 
     @Test
+    void invitedStudentCannotCreateAssignmentInPrivateClassroom() throws Exception {
+        var room = call(201, "POST", "/classrooms", Map.of("name", "Private class",
+                "visibility", "PRIVATE", "joinPolicy", "INVITE_ONLY"), owner);
+        String path = "/classrooms/" + room.get("id").asLong();
+        var invite = call(201, "POST", path + "/invites", Map.of("targetUserId", learnerId), owner);
+        call(200, "POST", "/classrooms/join-by-code", Map.of("code", invite.get("code").asText()), learner);
+        var body = Map.of("title", "Week 1", "problems", List.of(Map.of("problemId", publicId, "points", 100)));
+        call(403, "POST", path + "/assignments", body, learner);
+        call(201, "POST", path + "/assignments", body, owner);
+    }
+
+    @Test
     void checksManagerRoleAndOwnershipEvenForSystemAdmin() throws Exception {
         call(403, "POST", list, payload(), other);
         String role = classroom + "/members/" + otherId + "/role";
