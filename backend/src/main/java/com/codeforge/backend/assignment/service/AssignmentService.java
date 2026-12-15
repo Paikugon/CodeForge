@@ -102,14 +102,18 @@ public class AssignmentService {
         if (status != DRAFT && input.problems().isEmpty()) throw conflict();
         checkProblems(input.problems(), a.getClassroomId());
         boolean changeProblems = !currentProblems(id).equals(input.problems());
-        if (submissions.hasSubmissions(id) && (changeProblems || a.getAudience() != input.audience()
+        boolean hasSubmissions = submissions.hasSubmissions(id);
+        if (hasSubmissions && (changeProblems || a.getAudience() != input.audience()
                 || !a.getRecipients().equals(input.recipientIds()) || !a.getLanguages().equals(input.languages())
                 || !Objects.equals(a.getMaxAttempts(), input.maxAttempts())
-                || !Objects.equals(a.getOpensAt() == null ? null : a.getOpensAt().toInstant(),
-                                   input.opensAt() == null ? null : input.opensAt().toInstant()))) {
+                || a.isAllowLate() != input.allowLate()
+                || !sameInstant(a.getOpensAt(), input.opensAt())
+                || !sameInstant(a.getClosesAt(), input.closesAt()))) {
             throw new ResponseStatusException(CONFLICT, "CODE_ASSIGNMENT_HAS_SUBMISSIONS");
         }
         a.update(input);
+        // Extending the deadline must not implicitly reopen a finished assignment.
+        if (hasSubmissions && status == CLOSED) a.close();
         if (status != DRAFT && status != SCHEDULED && a.getOpensAt() != null && a.getOpensAt().isAfter(now)) {
             throw conflict();
         }
@@ -119,6 +123,10 @@ public class AssignmentService {
             insertProblems(id, input.problems());
         }
         return response(a, true, true, now);
+    }
+
+    private static boolean sameInstant(OffsetDateTime current, OffsetDateTime requested) {
+        return current == null ? requested == null : requested != null && current.isEqual(requested);
     }
 
     private void insertProblems(long id, List<AssignmentProblemRequest> items) {

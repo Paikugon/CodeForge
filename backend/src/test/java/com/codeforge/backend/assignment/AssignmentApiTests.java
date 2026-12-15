@@ -330,6 +330,49 @@ class AssignmentApiTests {
         call(200, "GET", classroom + "/submissions/" + id, null, learner);
     }
 
+    @Test
+    void extendingDeadlineAfterSubmissionsRequiresExplicitReopen() throws Exception {
+        var input = payload();
+        var path = create(input);
+        call(204, "POST", path + "/publish", null, owner);
+        var submit = path + "/problems/" + publicId + "/submissions";
+        call(201, "POST", submit, CODE, learner);
+
+        input.put("dueAt", Instant.now().minusSeconds(60).toString());
+        assertEquals("CLOSED", call(200, "PUT", path, input, owner).get("status").asString());
+        input.put("allowLate", true);
+        assertEquals("CODE_ASSIGNMENT_HAS_SUBMISSIONS",
+                call(409, "PUT", path, input, owner).get("message").asString());
+        call(409, "POST", submit, CODE, learner);
+
+        input.put("allowLate", false);
+        input.put("dueAt", Instant.now().plusSeconds(3600).toString());
+        assertEquals("CLOSED", call(200, "PUT", path, input, owner).get("status").asString());
+        call(409, "POST", submit, CODE, learner);
+        call(204, "POST", path + "/reopen", null, owner);
+        call(201, "POST", submit, CODE, learner);
+    }
+
+    @Test
+    void locksLatePolicyAndClosingInstantAfterFirstSubmission() throws Exception {
+        var input = payload();
+        var end = Instant.ofEpochSecond(Instant.now().getEpochSecond() + 3600);
+        input.put("dueAt", end.minusSeconds(1800).toString());
+        input.put("allowLate", true);
+        input.put("closesAt", end.toString());
+        var path = create(input);
+        call(204, "POST", path + "/publish", null, owner);
+        call(201, "POST", path + "/problems/" + publicId + "/submissions", CODE, learner);
+
+        input.put("closesAt", end.plusSeconds(600).toString());
+        call(409, "PUT", path, input, owner);
+        input.remove("closesAt");
+        call(409, "PUT", path, input, owner);
+        input.put("closesAt", end.atOffset(java.time.ZoneOffset.ofHours(7)).toString());
+        input.put("title", "Updated title");
+        call(200, "PUT", path, input, owner);
+    }
+
     private String token(String username, String role) {
         jdbc.update("insert into users(username, email, password_hash, role, enabled, must_change_password, token_version, created_at, updated_at) values (?, ?, ?, ?, true, false, 0, current_timestamp, current_timestamp)",
                 username, username + "@example.com", "test-only", role);
