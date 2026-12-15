@@ -146,6 +146,7 @@ public class SecurityConfig {
                         .permitAll()
                         .requestMatchers("/api/tags", "/api/tags/**")
                         .hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/classrooms", "/api/classrooms/{id:[0-9]+}").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth -> oauth
                         .authenticationEntryPoint((request, response, exception) -> {

@@ -20,6 +20,7 @@ public record ProblemListResponse(
         Integer memoryLimitMb,
         ProblemDifficulty difficulty,
         ProblemStatus status,
+        Long classroomId,
         OffsetDateTime createdAt,
         OffsetDateTime updatedAt,
         List<TagResponse> tags,
@@ -37,9 +38,10 @@ public record ProblemListResponse(
             Integer memoryLimitMb,
             ProblemDifficulty difficulty,
             ProblemStatus status,
+            Long classroomId,
             OffsetDateTime createdAt,
             OffsetDateTime updatedAt) {
-        this(id, title, createdById, createdBy, slug, timeLimitMs, memoryLimitMb, difficulty, status,
+        this(id, title, createdById, createdBy, slug, timeLimitMs, memoryLimitMb, difficulty, status, classroomId,
                 createdAt, updatedAt, List.of(), 0, 0, null);
     }
 
@@ -53,7 +55,7 @@ public record ProblemListResponse(
             ProblemStatus status,
             OffsetDateTime createdAt,
             OffsetDateTime updatedAt) {
-        this(id, title, null, null, slug, timeLimitMs, memoryLimitMb, difficulty, status,
+        this(id, title, null, null, slug, timeLimitMs, memoryLimitMb, difficulty, status, null,
                 createdAt, updatedAt, List.of(), 0, 0, null);
     }
 
@@ -70,14 +72,14 @@ public record ProblemListResponse(
             long acceptedSubmissionCount,
             long judgedSubmissionCount,
             BigDecimal acceptanceRate) {
-            this(id, title, null, null, slug, timeLimitMs, memoryLimitMb, difficulty, status,
+            this(id, title, null, null, slug, timeLimitMs, memoryLimitMb, difficulty, status, null,
                 createdAt, updatedAt, List.of(), acceptedSubmissionCount,
                 judgedSubmissionCount, acceptanceRate);
     }
 
     public ProblemListResponse withTags(List<TagResponse> tags) {
         return new ProblemListResponse(
-                id, title, createdById, createdBy, slug, timeLimitMs, memoryLimitMb, difficulty, status,
+                id, title, createdById, createdBy, slug, timeLimitMs, memoryLimitMb, difficulty, status, classroomId,
                 createdAt, updatedAt, tags, acceptedSubmissionCount,
                 judgedSubmissionCount, acceptanceRate);
     }
@@ -88,7 +90,7 @@ public record ProblemListResponse(
         }
 
         return new ProblemListResponse(
-                id, title, createdById, createdBy, slug, timeLimitMs, memoryLimitMb, difficulty, status,
+                id, title, createdById, createdBy, slug, timeLimitMs, memoryLimitMb, difficulty, status, classroomId,
                 createdAt, updatedAt, tags, stats.acceptedSubmissionCount(),
                 stats.judgedSubmissionCount(), stats.acceptanceRate());
     }
@@ -104,6 +106,7 @@ public record ProblemListResponse(
                 problem.getMemoryLimitMb(),
                 problem.getDifficulty(),
                 problem.getStatus(),
+                problem.getClassroomId(),
                 problem.getCreatedAt(),
                 problem.getUpdatedAt(),
                 problem.getTags().stream().map(TagResponse::from).toList(),

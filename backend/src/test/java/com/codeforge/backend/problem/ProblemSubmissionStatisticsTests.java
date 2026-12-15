@@ -161,7 +161,7 @@ class ProblemSubmissionStatisticsTests {
         Tag graphs = tagRepository.saveAndFlush(new Tag("Graphs"));
         ProblemRequest request = new ProblemRequest(
                 "Tagged problem", "tagged-problem", "Description",
-                null, null, null, false, null, Set.of(arrays.getId()), null);
+                null, null, null, false, null, Set.of(arrays.getId()), null, null);
 
         ProblemResponse created = problemService.create(request);
 
@@ -169,7 +169,7 @@ class ProblemSubmissionStatisticsTests {
 
         ProblemResponse edited = problemService.edit(created.id(), new ProblemRequest(
                 "Tagged problem", "tagged-problem", "Description",
-                null, null, null, false, null, Set.of(graphs.getId()), null), 1L, true);
+                null, null, null, false, null, Set.of(graphs.getId()), null, null), 1L, true);
 
         assertEquals(List.of(graphs.getId()), edited.tags().stream().map(tag -> tag.id()).toList());
     }

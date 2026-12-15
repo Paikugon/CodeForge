@@ -26,6 +26,23 @@ public class Submission {
     @Column(name = "problem_id", nullable = false)
     private Long problemId;
 
+    @Column(name = "assignment_problem_id", updatable = false)
+    private Long assignmentProblemId;
+    @Column(updatable = false)
+    private Boolean late;
+    @Column(name = "attempt_number", updatable = false)
+    private Integer attemptNumber;
+
+    public void assign(long linkId, boolean late, int attemptNumber) {
+        this.assignmentProblemId = linkId;
+        this.late = late;
+        this.attemptNumber = attemptNumber;
+    }
+
+    public Long getAssignmentProblemId() { return assignmentProblemId; }
+    public Boolean getLate() { return late; }
+    public Integer getAttemptNumber() { return attemptNumber; }
+
     @Column(name = "user_id", nullable = false)
     private Long userId;
 

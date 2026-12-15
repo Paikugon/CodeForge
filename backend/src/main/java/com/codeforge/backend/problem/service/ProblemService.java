@@ -1,5 +1,7 @@
 package com.codeforge.backend.problem.service;
 
+import com.codeforge.backend.assignment.repository.AssignmentProblemRepository;
+import com.codeforge.backend.classroom.service.ClassroomAccessService;
 import com.codeforge.backend.problem.dto.ProblemRequest;
 import com.codeforge.backend.problem.dto.ProblemListResponse;
 import com.codeforge.backend.problem.dto.ProblemResponse;
@@ -55,6 +57,8 @@ import static com.codeforge.backend.common.error.ErrorCode.USER_NOT_FOUND;
 public class ProblemService {
 
     private final ProblemRepository problemRepository;
+    private final AssignmentProblemRepository assignmentProblems;
+    private final ClassroomAccessService classrooms;
     private final TestCaseRepository testCaseRepository;
     private final ApplicationEventPublisher eventPublisher;
     private final SubmissionRepository submissionRepository;
@@ -65,6 +69,8 @@ public class ProblemService {
 
     public ProblemService(
             ProblemRepository problemRepository,
+            AssignmentProblemRepository assignmentProblems,
+            ClassroomAccessService classrooms,
             TestCaseRepository testCaseRepository,
             ApplicationEventPublisher eventPublisher,
             SubmissionRepository submissionRepository,
@@ -73,6 +79,8 @@ public class ProblemService {
             TestCaseSyncService testCaseSyncService,
             UserRepository userRepository) {
         this.problemRepository = problemRepository;
+        this.assignmentProblems = assignmentProblems;
+        this.classrooms = classrooms;
         this.testCaseRepository = testCaseRepository;
         this.eventPublisher = eventPublisher;
         this.submissionRepository = submissionRepository;
@@ -104,6 +112,11 @@ public class ProblemService {
             User creator = userRepository.findById(creatorId)
                     .orElseThrow(() -> new ProblemNotFoundException(creatorId));
             problem.setCreatedBy(creator);
+        }
+        if (request.classroomId() != null) {
+            classrooms.active(request.classroomId());
+            classrooms.manager(request.classroomId(), creatorId);
+            problem.assignToClassroom(request.classroomId());
         }
         applySpj(problem, request);
         // problem is drafted by default
@@ -149,21 +162,30 @@ public class ProblemService {
             ProblemDifficulty difficulty,
             List<Long> tagIds,
             boolean isAdmin) {
-        return findSummaries(null, isAdmin ? status : ProblemStatus.PUBLISHED, difficulty, tagIds, pageable);
+        return findSummaries(null, null, isAdmin ? status : ProblemStatus.PUBLISHED, difficulty, tagIds, pageable);
     }
 
     @Transactional(readOnly = true)
     public Page<ProblemListResponse> findAuthored(
-            long authorId, ProblemStatus status, ProblemDifficulty difficulty, List<Long> tagIds, Pageable pageable) {
-        return findSummaries(authorId, status, difficulty, tagIds, pageable);
+            long authorId, Long classroomId, ProblemStatus status, ProblemDifficulty difficulty, List<Long> tagIds, Pageable pageable) {
+        if (classroomId != null) classrooms.manager(classroomId, authorId);
+        return findSummaries(authorId, classroomId, status, difficulty, tagIds, pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<ProblemListResponse> classroomProblems(long classroomId, long userId,
+            ProblemStatus status, Pageable pageable) {
+        classrooms.manager(classroomId, userId);
+        return findSummaries(null, classroomId, status, null, null, pageable);
     }
 
     private Page<ProblemListResponse> findSummaries(
-            Long authorId, ProblemStatus status, ProblemDifficulty difficulty, List<Long> tagIds, Pageable pageable) {
+            Long authorId, Long classroomId, ProblemStatus status, ProblemDifficulty difficulty, List<Long> tagIds, Pageable pageable) {
         List<Long> normalizedTagIds = normalizeTagIds(tagIds);
         return withSubmissionStats(
                 problemRepository.findAllSummaries(
                         authorId,
+                        classroomId,
                         status,
                         difficulty,
                         normalizedTagIds,
@@ -195,7 +217,7 @@ public class ProblemService {
         return withSubmissionStats(
                 problemRepository.findSolvedByUserId(
                         userId,
-                        isAdmin ? null : ProblemStatus.PUBLISHED,
+                        ProblemStatus.PUBLISHED,
                         difficulty,
                         normalizedTagIds,
                         normalizedTagIds == null ? 0 : normalizedTagIds.size(),
@@ -218,7 +240,7 @@ public class ProblemService {
         return withSubmissionStats(
                 problemRepository.findUnsolvedByUserId(
                         userId,
-                        isAdmin ? null : ProblemStatus.PUBLISHED,
+                        ProblemStatus.PUBLISHED,
                         difficulty,
                         normalizedTagIds,
                         normalizedTagIds == null ? 0 : normalizedTagIds.size(),
@@ -240,7 +262,8 @@ public class ProblemService {
     @Transactional(readOnly = true)
     public ProblemResponse authoring(Long id, Long userId, boolean canManageProblems) {
         Problem problem = problemRepository.findById(id).orElseThrow(() -> new ProblemNotFoundException(id));
-        if (!canManageProblems && !ProblemAccessService.isOwner(problem, userId)) {
+        if (problem.isClassroomProblem() ? !classrooms.canManage(problem.getClassroomId(), userId)
+                : !canManageProblems && !ProblemAccessService.isOwner(problem, userId)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "CODE_FORBIDDEN");
         }
         return ProblemResponse.from(problem, List.of(), true);
@@ -251,8 +274,15 @@ public class ProblemService {
             Long id,
             boolean includeSpecialJudgeDetails,
             boolean isAdmin) {
+        return findById(id, includeSpecialJudgeDetails, isAdmin, null);
+    }
+
+    @Transactional(readOnly = true)
+    public ProblemResponse findById(Long id, boolean includeSpecialJudgeDetails, boolean isAdmin, Long userId) {
         return problemRepository.findById(id)
-                .filter(problem -> isAdmin || problem.getStatus() == ProblemStatus.PUBLISHED)
+                .filter(problem -> problem.isClassroomProblem()
+                        ? classrooms.canManage(problem.getClassroomId(), userId)
+                        : isAdmin || problem.getStatus() == ProblemStatus.PUBLISHED)
                 .map(problem -> ProblemResponse.from(
                         problem,
                         testCaseRepository.findSampleByProblemId(problem.getId())
@@ -312,6 +342,68 @@ public class ProblemService {
                 testCase.getUpdatedAt());
     }
 
+    private Problem classroomProblemForUpdate(Long id, long userId) {
+        Problem problem = lockForEdit(id, userId);
+        if (!problem.isClassroomProblem()) throw new ProblemNotFoundException(id);
+        return problem;
+    }
+
+    private Problem lockForEdit(Long id, long userId) {
+        // Use the same lock order as assignment updates. Classroom ownership is immutable.
+        problemRepository.findClassroomId(id).ifPresent(room -> {
+            classrooms.active(room);
+            classrooms.manager(room, userId);
+        });
+        return problemRepository.findByIdForTestCaseUpdate(id)
+                .orElseThrow(() -> new ProblemNotFoundException(id));
+    }
+
+    @Transactional
+    public void ready(Long id, long userId) {
+        Problem problem = classroomProblemForUpdate(id, userId);
+        if (problem.getStatus() != ProblemStatus.DRAFT) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "CODE_INVALID_PROBLEM_STATUS");
+        }
+        if (testCaseRepository.countByProblemId(id) == 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "CODE_TEST_CASES_REQUIRED");
+        }
+        syncForPublication(id);
+        problem.setStatus(ProblemStatus.READY);
+    }
+
+    private void requireUnusedByAssignments(Long id) {
+        assignmentProblems.detachFromDeletedClassrooms(id);
+        if (assignmentProblems.existsByProblemId(id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "CODE_PROBLEM_IN_ASSIGNMENT");
+        }
+    }
+
+    @Transactional
+    public void reopenDraft(Long id, long userId) {
+        Problem problem = classroomProblemForUpdate(id, userId);
+        if (problem.getStatus() != ProblemStatus.READY) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "CODE_INVALID_PROBLEM_STATUS");
+        }
+        requireUnusedByAssignments(id);
+        problem.setStatus(ProblemStatus.DRAFT);
+    }
+
+    @Transactional
+    public ProblemResponse copyForReview(Long id, long userId, String slug) {
+        Problem source = classroomProblemForUpdate(id, userId);
+        if (source.getStatus() != ProblemStatus.READY) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "CODE_INVALID_PROBLEM_STATUS");
+        }
+        if (problemRepository.existsBySlug(slug)) throw new ProblemAlreadyExistsException(slug);
+        Problem draft = new Problem(source.getTitle(), slug, source.getDescription(),
+                source.getTimeLimitMs(), source.getMemoryLimitMb(), source.getDifficulty());
+        draft.setCreatedBy(source.getCreatedBy());
+        copyEditableFields(source, draft);
+        problemRepository.saveAndFlush(draft);
+        copyTestCases(testCaseRepository.findByProblemIdOrderByOrderIndexAscIdAsc(id), draft.getId());
+        return ProblemResponse.from(draft, List.of(), true);
+    }
+
     @Transactional
     public ProblemResponse createRevision(Long id, Long authorId) {
         Problem published = problemRepository.findByIdForTestCaseUpdate(id)
@@ -340,12 +432,15 @@ public class ProblemService {
     }
 
     @Transactional
-    public void delete(Long id) {
-        Problem problem = problemRepository.findByIdForTestCaseUpdate(id)
-                .orElseThrow(() -> new ProblemNotFoundException(id));
+    public void delete(Long id, long userId, boolean manager) {
+        Problem problem = lockForEdit(id, userId);
+        if (!problem.isClassroomProblem() && !manager) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "CODE_FORBIDDEN");
+        }
         if (problemRepository.findByRevisionOf(id).isPresent()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "CODE_PROBLEM_HAS_OPEN_REVISION");
         }
+        requireUnusedByAssignments(id);
         if (submissionRepository.existsByProblemId(id)) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
@@ -364,9 +459,13 @@ public class ProblemService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     com.codeforge.backend.common.error.ErrorCode.TEST_CASES_CREATE_ONLY);
         }
-        Problem problem = problemRepository.findByIdForTestCaseUpdate(id)
-                .orElseThrow(() -> new ProblemNotFoundException(id));
-        requireCanEdit(problem, userId, canManageProblems);
+        Problem problem = lockForEdit(id, userId);
+        if (!problem.isClassroomProblem()) {
+            requireCanEdit(problem, userId, canManageProblems);
+        }
+        if (request.classroomId() != null && !request.classroomId().equals(problem.getClassroomId())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "CODE_PROBLEM_CLASSROOM_IMMUTABLE");
+        }
         ProblemAccessService.requireEditableVersion(problem);
 
         if (problem.getRevisionOf() != null) {
@@ -462,7 +561,7 @@ public class ProblemService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "CODE_FORBIDDEN");
         }
 
-        if (problem.getStatus() != ProblemStatus.DRAFT
+        if (problem.isClassroomProblem() || problem.getStatus() != ProblemStatus.DRAFT
                 && problem.getStatus() != ProblemStatus.REJECTED) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "CODE_INVALID_PROBLEM_STATUS");
         }
@@ -499,6 +598,7 @@ public class ProblemService {
         Problem problem = problemRepository.findByIdForTestCaseUpdate(id)
                 .orElseThrow(() -> new ProblemNotFoundException(id));
 
+        if (problem.isClassroomProblem()) throw new ProblemNotFoundException(id);
         User reviewer = requireReviewPermission(problem, reviewerId);
         boolean adminPublishingOwnDraft = published == null && reviewer.getRole() == UserRole.ADMIN
                 && problem.getStatus() == ProblemStatus.DRAFT
@@ -604,6 +704,7 @@ public class ProblemService {
         Problem problem = problemRepository.findByIdForTestCaseUpdate(id)
                 .orElseThrow(() -> new ProblemNotFoundException(id));
 
+        if (problem.isClassroomProblem()) throw new ProblemNotFoundException(id);
         User reviewer = requireReviewPermission(problem, reviewerId);
         requirePendingReview(problem);
         requireReviewVersion(problem, expectedReviewToken);

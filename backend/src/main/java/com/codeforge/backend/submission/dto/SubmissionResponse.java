@@ -32,5 +32,8 @@ public record SubmissionResponse(
         FailedTestCaseResponse failedTestCase,
 
         OffsetDateTime createdAt,
-        OffsetDateTime updatedAt) {
+        OffsetDateTime updatedAt,
+        @JsonInclude(JsonInclude.Include.NON_NULL) Long assignmentProblemId,
+        @JsonInclude(JsonInclude.Include.NON_NULL) Boolean late,
+        @JsonInclude(JsonInclude.Include.NON_NULL) Integer attemptNumber) {
 }

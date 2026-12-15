@@ -84,6 +84,28 @@ public class Problem {
     @Column(name = "status", nullable = false, length = 30)
     private ProblemStatus status = ProblemStatus.DRAFT;
 
+    @Column(name = "classroom_id", updatable = false)
+    private Long classroomId;
+
+    public Long getClassroomId() {
+        return classroomId;
+    }
+
+    public boolean availableForAssignment(long roomId) {
+        if (revisionOf != null) return false;
+        return classroomId == null ? status == ProblemStatus.PUBLISHED
+                : classroomId == roomId && status == ProblemStatus.READY;
+    }
+
+    public boolean isClassroomProblem() {
+        return classroomId != null;
+    }
+
+    public void assignToClassroom(long classroomId) {
+        if (id != null || createdBy == null) throw new IllegalStateException("Classroom drafts require an author");
+        this.classroomId = classroomId;
+    }
+
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(name = "problem_tags", joinColumns = @JoinColumn(name = "problem_id"), inverseJoinColumns = @JoinColumn(name = "tag_id"))
     private Set<Tag> tags = new LinkedHashSet<>();

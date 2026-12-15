@@ -8,6 +8,7 @@ import com.codeforge.backend.problem.dto.ProblemReviewRequest;
 import com.codeforge.backend.problem.dto.RunCodeRequest;
 import com.codeforge.backend.problem.dto.RunCodeResponse;
 import com.codeforge.backend.problem.enums.ProblemStatus;
+import com.codeforge.backend.problem.dto.PublicDraftRequest;
 import com.codeforge.backend.problem.service.ProblemService;
 import com.codeforge.backend.problem.service.RunCodeService;
 
@@ -59,9 +60,9 @@ public class ProblemController {
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @PreAuthorize("hasAnyRole('ADMIN', 'PROBLEM_MANAGER')")
-    public void delete(@PathVariable Long id) {
-        problemService.delete(id);
+    @PreAuthorize("isAuthenticated()")
+    public void delete(@PathVariable Long id, Authentication authentication) {
+        problemService.delete(id, Long.parseLong(authentication.getName()), canManageProblems(authentication));
     }
 
     @PutMapping("/{id}")
@@ -94,14 +95,16 @@ public class ProblemController {
     @GetMapping("/{id}")
     public ProblemResponse findById(
             @PathVariable Long id,
-            Authentication authentication) {
+            Authentication authentication, @AuthenticationPrincipal Jwt jwt) {
         boolean canManageProblems = canManageProblems(authentication);
-        return problemService.findById(id, canManageProblems, canManageProblems);
+        return problemService.findById(id, canManageProblems, canManageProblems,
+                jwt == null ? null : Long.parseLong(jwt.getSubject()));
     }
 
     @GetMapping("/me/authored")
     public Page<ProblemListResponse> findAuthoredByCurrentUser(
             @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(required = false) Long classroomId,
             @RequestParam(required = false) String page,
             @RequestParam(required = false) String size,
             @RequestParam(required = false) ProblemStatus status,
@@ -109,7 +112,7 @@ public class ProblemController {
             @RequestParam(required = false) ProblemDifficulty difficulty,
             @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
         PaginationValidator.validate(page, size, 100);
-        return problemService.findAuthored(Long.parseLong(jwt.getSubject()), status, difficulty, tagIds, pageable);
+        return problemService.findAuthored(Long.parseLong(jwt.getSubject()), classroomId, status, difficulty, tagIds, pageable);
     }
 
     @GetMapping("/me/solved")
@@ -177,10 +180,11 @@ public class ProblemController {
     public ResponseEntity<RunCodeResponse> run(
             @PathVariable Long id,
             @Valid @RequestBody RunCodeRequest request,
-            Authentication authentication) {
+            Authentication authentication, @AuthenticationPrincipal Jwt jwt) {
 
         return ResponseEntity.ok(
-                runCodeService.run(id, request, canManageProblems(authentication)));
+                runCodeService.run(id, request, canManageProblems(authentication),
+                        jwt == null ? null : Long.parseLong(jwt.getSubject())));
     }
 
     private boolean canManageProblems(Authentication authentication) {
@@ -188,6 +192,28 @@ public class ProblemController {
                 && authentication.getAuthorities().stream()
                         .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority())
                                 || "ROLE_PROBLEM_MANAGER".equals(authority.getAuthority()));
+    }
+
+    @PostMapping("/{id}/ready")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("isAuthenticated()")
+    public void ready(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+        problemService.ready(id, Long.parseLong(jwt.getSubject()));
+    }
+
+    @PostMapping("/{id}/reopen-draft")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("isAuthenticated()")
+    public void reopenDraft(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+        problemService.reopenDraft(id, Long.parseLong(jwt.getSubject()));
+    }
+
+    @PostMapping("/{id}/public-draft")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("isAuthenticated()")
+    public ProblemResponse publicDraft(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt,
+                                       @Valid @RequestBody PublicDraftRequest request) {
+        return problemService.copyForReview(id, Long.parseLong(jwt.getSubject()), request.slug());
     }
 
     @PostMapping("/{id}/revisions")

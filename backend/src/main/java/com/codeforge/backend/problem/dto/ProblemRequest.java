@@ -32,7 +32,9 @@ public record ProblemRequest(
 
 		@Size(max = 20) Set<@NotNull @Positive Long> tagIds,
 
-		@Size(max = 100) List<@NotNull @Valid TestCaseRequest> testCases
+		@Size(max = 100) List<@NotNull @Valid TestCaseRequest> testCases,
+
+		@Positive Long classroomId
 	) {
 
 	public ProblemRequest {

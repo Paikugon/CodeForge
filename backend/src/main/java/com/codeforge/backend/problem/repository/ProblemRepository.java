@@ -22,6 +22,9 @@ public interface ProblemRepository extends JpaRepository<Problem, Long> {
     @Query("select p from Problem p where p.id in :ids order by p.id")
     List<Problem> findSelectedForUpdate(@Param("ids") List<Long> ids);
 
+    @Query("select p.classroomId from Problem p where p.id = :id")
+    Optional<Long> findClassroomId(long id);
+
     boolean existsBySlug(String slug);
 
     boolean existsBySlugAndIdNot(String slug, Long id);
@@ -31,7 +34,7 @@ public interface ProblemRepository extends JpaRepository<Problem, Long> {
     @Query("select p.revisionOf from Problem p where p.id = :id")
     Optional<Long> findRevisionParentId(@Param("id") Long id);
 
-    @Query("select p.id from Problem p where p.revisionOf is null order by p.id")
+    @Query("select p.id from Problem p where p.revisionOf is null and (p.classroomId is null or p.status = READY) order by p.id")
     List<Long> findOriginalProblemIds();
 
     // Serialize test-case mutations for the same problem while assigning order indexes.
@@ -50,10 +53,11 @@ public interface ProblemRepository extends JpaRepository<Problem, Long> {
     @Query("""
             select new com.codeforge.backend.problem.dto.ProblemListResponse(
                 p.id, p.title, creator.id, creator.username, coalesce(p.proposedSlug, p.slug), p.timeLimitMs, p.memoryLimitMb,
-                p.difficulty, p.status, p.createdAt, p.updatedAt)
+                p.difficulty, p.status, p.classroomId, p.createdAt, p.updatedAt)
             from Problem p
             left join p.createdBy creator
-            where (:authorId is null or creator.id = :authorId)
+            where ((:classroomId is null and p.classroomId is null) or p.classroomId = :classroomId)
+              and (:authorId is null or creator.id = :authorId)
               and (:status is null or p.status = :status)
               and (:difficulty is null or p.difficulty = :difficulty)
               and (:tagIds is null or (
@@ -62,6 +66,7 @@ public interface ProblemRepository extends JpaRepository<Problem, Long> {
             """)
     Page<ProblemListResponse> findAllSummaries(
             @Param("authorId") Long authorId,
+            @Param("classroomId") Long classroomId,
             @Param("status") ProblemStatus status,
             @Param("difficulty") ProblemDifficulty difficulty,
             @Param("tagIds") Collection<Long> tagIds,
@@ -71,12 +76,12 @@ public interface ProblemRepository extends JpaRepository<Problem, Long> {
     @Query(value = """
             select distinct new com.codeforge.backend.problem.dto.ProblemListResponse(
                 p.id, p.title, creator.id, creator.username, coalesce(p.proposedSlug, p.slug), p.timeLimitMs, p.memoryLimitMb,
-                p.difficulty, p.status, p.createdAt, p.updatedAt)
+                p.difficulty, p.status, p.classroomId, p.createdAt, p.updatedAt)
             from Problem p
             left join p.createdBy creator
             join com.codeforge.backend.submission.model.Submission s
                 on s.problemId = p.id
-            where s.userId = :userId
+            where p.classroomId is null and s.userId = :userId
               and s.verdict = com.codeforge.backend.submission.enums.SubmissionVerdict.AC
               and (:status is null or p.status = :status)
               and (:difficulty is null or p.difficulty = :difficulty)
@@ -88,7 +93,7 @@ public interface ProblemRepository extends JpaRepository<Problem, Long> {
             from Problem p
             join com.codeforge.backend.submission.model.Submission s
                 on s.problemId = p.id
-            where s.userId = :userId
+            where p.classroomId is null and s.userId = :userId
               and s.verdict = com.codeforge.backend.submission.enums.SubmissionVerdict.AC
               and (:status is null or p.status = :status)
               and (:difficulty is null or p.difficulty = :difficulty)
@@ -107,10 +112,10 @@ public interface ProblemRepository extends JpaRepository<Problem, Long> {
     @Query(value = """
             select new com.codeforge.backend.problem.dto.ProblemListResponse(
                 p.id, p.title, creator.id, creator.username, coalesce(p.proposedSlug, p.slug), p.timeLimitMs, p.memoryLimitMb,
-                p.difficulty, p.status, p.createdAt, p.updatedAt)
+                p.difficulty, p.status, p.classroomId, p.createdAt, p.updatedAt)
             from Problem p
             left join p.createdBy creator
-            where exists (
+            where p.classroomId is null and exists (
                 select 1
                 from Submission s
                 where s.problemId = p.id
@@ -132,7 +137,7 @@ public interface ProblemRepository extends JpaRepository<Problem, Long> {
             """, countQuery = """
             select count(p.id)
             from Problem p
-            where exists (
+            where p.classroomId is null and exists (
                 select 1
                 from Submission s
                 where s.problemId = p.id
