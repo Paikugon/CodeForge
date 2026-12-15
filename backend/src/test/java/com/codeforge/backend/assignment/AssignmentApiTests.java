@@ -415,6 +415,147 @@ class AssignmentApiTests {
         assertEquals(1, submissions.count());
     }
 
+    private String publish(Map<String, Object> input) throws Exception {
+        var path = create(input);
+        call(204, "POST", path + "/publish", null, owner);
+        return path;
+    }
+
+    private long submit(String path, long problemId, String token, String verdict) throws Exception {
+        var result = call(201, "POST", path + "/problems/" + problemId + "/submissions", CODE, token);
+        long id = result.get("id").asLong();
+        if (verdict != null) {
+            jdbc.update("update submissions set status='COMPLETED', verdict=? where id=?", verdict, id);
+        }
+        return id;
+    }
+
+    @Test
+    void gradesBestResultOnceAndReflectsRejudgingWithoutMixingAssignments() throws Exception {
+        var path = publish(payload());
+        var second = publish(payload());
+        submit(second, publicId, learner, "AC");
+        var practice = new HashMap<String, Object>(CODE);
+        practice.put("problemId", publicId);
+        long free = call(201, "POST", "/submissions", practice, learner).get("id").asLong();
+        jdbc.update("update submissions set status='COMPLETED', verdict='AC' where id=?", free);
+        long first = submit(path, privateId, learner, "AC");
+        long repeated = submit(path, privateId, learner, "AC");
+        submit(path, privateId, learner, "WA");
+        var grade = call(200, "GET", path + "/progress/me", null, learner);
+        assertEquals(60, grade.get("points").asInt());
+        assertEquals(100, grade.get("maxPoints").asInt());
+        assertEquals(1, grade.get("solved").asInt());
+        assertEquals("ACCEPTED", grade.at("/problems/0/status").asString());
+        assertEquals("NOT_SUBMITTED", grade.at("/problems/1/status").asString());
+        var stats = call(200, "GET", path + "/statistics", null, owner);
+        assertEquals(2, stats.get("students").asInt());
+        assertEquals(1, stats.get("notSubmitted").asInt());
+        assertEquals(30, stats.get("averagePoints").asInt());
+        assertEquals(66.67, stats.at("/problems/0/acceptanceRate").asDouble(), 0.001);
+        assertTrue(stats.at("/problems/1/acceptanceRate").isNull());
+        var page = call(200, "GET", path + "/grades?size=1", null, owner);
+        assertEquals(2, page.get("totalElements").asInt());
+        assertEquals(60, page.at("/content/0/points").asInt());
+        var csv = send("GET", "/api" + path + "/grades.csv", null, owner);
+        assertEquals(200, csv.statusCode(), csv.body());
+        assertTrue(csv.body().contains("\"learner\",60,100,1,2,3,60,0"));
+        jdbc.update("update submissions set verdict='WA' where id in (?, ?)", first, repeated);
+        grade = call(200, "GET", path + "/progress/me", null, learner);
+        assertEquals(0, grade.get("points").asInt());
+        assertEquals("ATTEMPTED", grade.at("/problems/0/status").asString());
+    }
+
+    @Test
+    void distinguishesLatePendingAndSystemFailures() throws Exception {
+        var input = payload();
+        input.put("dueAt", Instant.now().minusSeconds(30).toString());
+        input.put("allowLate", true);
+        var path = publish(input);
+        submit(path, privateId, learner, null);
+        submit(path, publicId, learner, "SE");
+        var progress = call(200, "GET", path + "/progress/me", null, learner);
+        assertEquals("JUDGING", progress.at("/problems/0/status").asString());
+        assertEquals("SYSTEM_ERROR", progress.at("/problems/1/status").asString());
+        assertEquals(0, progress.at("/problems/1/usedAttempts").asInt());
+        submit(path, privateId, learner, "AC");
+        submit(path, publicId, learner, "AC");
+        progress = call(200, "GET", path + "/progress/me", null, learner);
+        assertTrue(progress.get("completed").asBoolean());
+        assertTrue(progress.at("/problems/0/acceptedLate").asBoolean());
+        assertEquals(100, progress.get("points").asInt());
+        var stats = call(200, "GET", path + "/statistics", null, owner);
+        assertEquals(1, stats.get("completed").asInt());
+        assertEquals(2, stats.at("/problems/0/lateSubmissions").asInt());
+        assertEquals(100, stats.at("/problems/1/acceptanceRate").asInt());
+    }
+
+    @Test
+    void classroomGradesUseOnlyStartedAndAssignedWork() throws Exception {
+        create(payload());
+        var input = payload();
+        input.put("opensAt", Instant.now().plusSeconds(3600).toString());
+        var future = publish(input);
+        call(404, "GET", future + "/progress/me", null, learner);
+        var all = publish(payload());
+        input.remove("opensAt");
+        input.put("audience", "SELECTED_MEMBERS");
+        input.put("recipientIds", List.of(learnerId));
+        var selected = publish(input);
+        submit(selected, privateId, learner, "AC");
+        submit(selected, publicId, learner, "AC");
+        submit(all, publicId, other, "WA");
+        var stats = call(200, "GET", classroom + "/statistics", null, owner);
+        assertEquals(2, stats.get("assignments").asInt());
+        assertEquals(3, stats.get("assigned").asInt());
+        assertEquals(1, stats.get("completed").asInt());
+        assertEquals(1, stats.get("notSubmitted").asInt());
+        assertEquals(33.33, stats.get("completionRate").asDouble(), 0.001);
+        var rows = call(200, "GET", classroom + "/grades", null, owner);
+        assertEquals(200, rows.at("/content/0/maxPoints").asInt());
+        assertEquals(100, rows.at("/content/1/maxPoints").asInt());
+        assertEquals(1, call(200, "GET", selected + "/grades?size=1", null, owner).get("totalElements").asInt());
+        call(404, "GET", selected + "/progress/me", null, other);
+        call(403, "GET", classroom + "/statistics", null, other);
+        call(403, "GET", classroom + "/grades", null, learner);
+        call(403, "GET", all + "/grades", null, learner);
+        call(403, "GET", all + "/statistics", null, learner);
+        assertEquals(403, send("GET", "/api" + all + "/grades.csv", null, learner).statusCode());
+        call(400, "GET", all + "/grades?size=101", null, owner);
+        call(204, "PATCH", classroom + "/members/" + otherId + "/role", Map.of("role", "ASSISTANT"), owner);
+        assertEquals(1, call(200, "GET", all + "/grades", null, other).get("totalElements").asInt());
+        call(204, "POST", classroom + "/leave", null, learner);
+        call(403, "GET", all + "/progress/me", null, learner);
+        assertEquals(0, call(200, "GET", all + "/statistics", null, owner).get("students").asInt());
+    }
+
+    @Test
+    void leaderboardRespectsDeadlineAudienceAndTiesAcrossPages() throws Exception {
+        var path = publish(payload());
+        var board = path + "/leaderboard";
+        call(403, "GET", board, null, learner);
+        call(200, "PUT", classroom, Map.of("name", "Algorithms", "leaderboard", "AFTER_DEADLINE"), owner);
+        call(403, "GET", board, null, learner);
+        var input = payload();
+        input.put("allowLate", true);
+        input.put("dueAt", Instant.now().minusSeconds(60).toString());
+        var late = publish(input);
+        call(200, "GET", late + "/leaderboard", null, learner);
+        call(200, "PUT", classroom, Map.of("name", "Algorithms", "leaderboard", "ALWAYS"), owner);
+        var tied = call(200, "GET", board + "?page=1&size=1", null, learner);
+        assertEquals(1, tied.at("/content/0/rank").asInt());
+        submit(path, publicId, other, "AC");
+        var ranked = call(200, "GET", board, null, learner);
+        assertEquals(otherId, ranked.at("/content/0/userId").asLong());
+        assertEquals(2, ranked.at("/content/1/rank").asInt());
+        assertFalse(ranked.at("/content/0").has("problems"));
+        input.put("audience", "SELECTED_MEMBERS");
+        input.put("recipientIds", List.of(learnerId));
+        var restricted = publish(input);
+        call(404, "GET", restricted + "/leaderboard", null, other);
+        assertEquals(1, call(200, "GET", restricted + "/leaderboard", null, learner).get("totalElements").asInt());
+    }
+
     private String token(String username, String role) {
         jdbc.update("insert into users(username, email, password_hash, role, enabled, must_change_password, token_version, created_at, updated_at) values (?, ?, ?, ?, true, false, 0, current_timestamp, current_timestamp)",
                 username, username + "@example.com", "test-only", role);

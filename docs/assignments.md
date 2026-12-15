@@ -66,3 +66,43 @@ Khi đã có bài nộp, không thể xóa bài tập, thay đề, thứ tự, �
 | Lịch sử trong lớp | Có | Có |
 
 Khi cùng một người giải một đề trong nhiều lớp, mỗi bài nộp được tính một lần. Số đề đã giải và phân bố độ khó chỉ tính một lần cho mỗi ID đề.
+
+## Điểm và tiến độ
+
+Backend tính điểm từ kết quả chấm hiện tại của từng `assignmentProblemId`. Không cần bảng điểm riêng hoặc tác vụ tính lại. Một lượt luyện tự do hay lần giải cùng đề trong bài tập khác không đóng góp điểm cho bài tập này.
+
+| API GET | Ai được xem | Kết quả |
+|---|---|---|
+| `/api/assignments/{id}/progress/me` | Học viên được giao, từ giờ mở | Điểm và trạng thái từng đề của chính mình |
+| `/api/assignments/{id}/grades` | Chủ lớp, giáo viên, trợ giảng | Bảng điểm từng học viên và chi tiết từng đề |
+| `/api/assignments/{id}/grades.csv` | Chủ lớp, giáo viên, trợ giảng | Toàn bộ bảng điểm bài tập ở định dạng CSV UTF-8 |
+| `/api/assignments/{id}/statistics` | Chủ lớp, giáo viên, trợ giảng | Số người hoàn thành, chưa nộp, điểm trung bình và thống kê từng đề |
+| `/api/assignments/{id}/leaderboard` | Người được xem bài, tùy cấu hình lớp | Hạng, ID, tên đăng nhập, điểm, điểm tối đa và số đề đã giải |
+| `/api/classrooms/{id}/grades` | Chủ lớp, giáo viên, trợ giảng | Điểm tổng và điểm từng bài tập của mỗi học viên |
+| `/api/classrooms/{id}/statistics` | Chủ lớp, giáo viên, trợ giảng | Số học viên, bài tập, lượt giao, lượt hoàn thành, lượt chưa nộp, số bài nộp và tỷ lệ hoàn thành |
+
+Hai bảng điểm JSON và bảng xếp hạng nhận `page` từ 0 và `size` từ 1 đến 100, mặc định 20. CSV lấy tất cả học viên được giao bài. Sau các cột tổng hợp, mỗi cột `problem_<id>` ghi điểm một đề theo thứ tự trong bài tập.
+
+### Cách tính điểm
+
+Mỗi đề được cộng toàn bộ điểm đúng một lần nếu có ít nhất một submission `COMPLETED` với verdict `AC`. Điểm của đề chưa giải là 0. Lần nộp sai sau khi đã AC không làm mất điểm. Khi chấm lại, điểm thay đổi theo verdict hiện tại. Bài nộp muộn hợp lệ vẫn nhận đủ điểm. `acceptedLate` bằng true nếu chỉ có AC muộn. `lateSubmissions` đếm tất cả lượt gửi muộn.
+
+Ví dụ, bài tập có hai đề 60 và 40 điểm. Học viên AC đề đầu hai lần rồi nộp sai một lần, chưa thử đề thứ hai. Kết quả là 60/100 điểm, giải 1/2 đề, có 3 lượt nộp và chưa hoàn thành bài tập.
+
+| Trạng thái đề | Điều kiện theo thứ tự ưu tiên |
+|---|---|
+| `NOT_SUBMITTED` | Chưa có bài nộp |
+| `ACCEPTED` | Đã có AC |
+| `JUDGING` | Còn lượt chờ hoặc đang chấm |
+| `ATTEMPTED` | Có kết quả chấm hợp lệ nhưng chưa AC |
+| `SYSTEM_ERROR` | Các lượt nộp đều gặp lỗi hệ thống |
+
+`submissions` đếm mọi lượt gửi. `usedAttempts` loại các lượt lỗi hệ thống. `acceptanceRate` là phần trăm số lượt AC trên số lượt đã chấm hợp lệ, không tính lượt chờ hoặc lỗi. Chưa có kết quả hợp lệ thì tỷ lệ là null. `solved` trong thống kê từng đề đếm số học viên đã giải, mỗi người một lần.
+
+### Phạm vi thống kê và xếp hạng
+
+- Chỉ tính học viên đang hoạt động, thuộc đối tượng nhận bài. Học viên chưa nộp vẫn có mặt với 0 điểm. Điểm trung bình là null nếu chưa có học viên được giao.
+- Tổng hợp cả lớp chỉ lấy bài tập đã công bố và đến giờ mở, bao gồm bài đã đóng hoặc lưu trữ. Mỗi học viên có điểm tối đa riêng theo các bài được giao.
+- Một lượt giao là một cặp học viên và bài tập. Hoàn thành khi giải hết các đề trong bài tập. `completionRate` bằng số lượt hoàn thành chia cho số lượt giao, tính theo phần trăm. Nếu chưa có lượt giao thì tỷ lệ là null.
+- `DISABLED` tắt bảng xếp hạng. `ALWAYS` cho xem từ khi mở bài. `AFTER_DEADLINE` cho xem từ `dueAt`, kể cả khi còn nhận bài muộn. Nếu không có `dueAt`, bảng hiện khi bài đóng hoặc lưu trữ.
+- Xếp theo tổng điểm giảm dần. Người bằng điểm đồng hạng, ví dụ 1, 1, 3. Trong cùng hạng, thứ tự hiển thị theo ID học viên tăng dần.
