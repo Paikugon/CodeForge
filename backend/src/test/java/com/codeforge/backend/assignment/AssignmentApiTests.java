@@ -6,6 +6,9 @@ import com.codeforge.backend.problem.repository.ProblemRepository;
 import com.codeforge.backend.testcase.model.TestCase;
 import com.codeforge.backend.testcase.repository.TestCaseRepository;
 import com.codeforge.backend.user.repository.UserRepository;
+import com.codeforge.backend.submission.repository.SubmissionRepository;
+import com.codeforge.backend.submission.service.SubmissionJudgeService;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import java.net.URI;
 import java.net.http.*;
 import java.time.Instant;
@@ -29,7 +32,13 @@ import static org.junit.jupiter.api.Assertions.*;
 @Sql(statements = {"drop table assignment_languages", "drop table assignment_recipients",
         "drop table assignment_problems", "drop table assignments"}, executionPhase = Sql.ExecutionPhase.BEFORE_TEST_CLASS)
 @Sql(scripts = "/db/migration/V29__create_assignments.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_CLASS)
+@Sql(statements = {"alter table submissions drop column assignment_problem_id",
+        "alter table submissions drop column late", "alter table submissions drop column attempt_number"},
+        executionPhase = Sql.ExecutionPhase.BEFORE_TEST_CLASS)
+@Sql(scripts = "/db/migration/V30__assignment_submissions.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_CLASS)
 class AssignmentApiTests {
+    @MockitoBean private SubmissionJudgeService judge;
+    @Autowired private SubmissionRepository submissions;
     @LocalServerPort private int port;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private JwtEncoder encoder;
@@ -53,7 +62,7 @@ class AssignmentApiTests {
 
     @BeforeEach
     void setup() throws Exception {
-        for (String table : List.of("assignments", "classroom_audit_logs", "classroom_members",
+        for (String table : List.of("submissions", "assignments", "classroom_audit_logs", "classroom_members",
                 "classrooms", "test_cases", "problems", "users")) {
             jdbc.update("delete from " + table);
         }
@@ -70,12 +79,14 @@ class AssignmentApiTests {
         call(200, "POST", classroom + "/join", null, other);
         var p = new Problem("Secret", "secret", "Private statement", 1000, 256);
         p.setCreatedBy(users.findById(userId("owner")).orElseThrow());
-        p.makePrivate();
+        p.assignToClassroom(room.get("id").asLong());
+        p.setActiveTestCaseDirectoryId("test_private");
         p.setStatus(ProblemStatus.READY);
         privateId = problems.saveAndFlush(p).getId();
         cases.saveAndFlush(new TestCase(privateId, "sample", "example", true, 0));
         cases.saveAndFlush(new TestCase(privateId, "hidden", "secret answer", false, 1));
         var shared = new Problem("Shared", "shared", "Public statement", 1000, 256);
+        shared.setActiveTestCaseDirectoryId("test_public");
         shared.setStatus(ProblemStatus.PUBLISHED);
         publicId = problems.saveAndFlush(shared).getId();
     }
@@ -152,9 +163,14 @@ class AssignmentApiTests {
         var path = create(payload());
         call(200, "GET", path, null, other);
         call(403, "POST", path + "/publish", null, other);
+        call(403, "GET", classroom + "/problems", null, other);
         call(204, "PATCH", role, Map.of("role", "TEACHER"), owner);
-        call(404, "POST", path + "/publish", null, other);
-        call(404, "POST", list, payload(), other);
+        assertEquals(1, call(200, "GET", classroom + "/problems?status=READY", null, other)
+                .get("totalElements").asInt());
+        call(204, "POST", path + "/publish", null, other);
+        call(201, "POST", list, payload(), other);
+        var second = call(201, "POST", "/classrooms", Map.of("name", "Another"), owner);
+        call(404, "POST", "/classrooms/" + second.get("id").asLong() + "/assignments", payload(), owner);
         var input = payload();
         input.put("problems", List.of(Map.of("problemId", publicId, "points", 10)));
         call(201, "POST", list, input, other);
@@ -205,15 +221,113 @@ class AssignmentApiTests {
     }
 
     @Test
-    void deletedClassroomsReleaseReferencesButArchivedOnesKeepThem() throws Exception {
+    void deletedClassroomsReleaseSharedProblemsAndHideLocalOnes() throws Exception {
         var path = create(payload());
         call(204, "POST", path + "/publish", null, owner);
         call(204, "POST", classroom + "/archive", null, owner);
         call(409, "POST", "/problems/" + privateId + "/reopen-draft", null, owner);
         call(204, "DELETE", classroom, null, owner);
         call(404, "GET", path, null, learner);
-        call(204, "POST", "/problems/" + privateId + "/reopen-draft", null, owner);
+        call(404, "POST", "/problems/" + privateId + "/reopen-draft", null, owner);
         call(204, "DELETE", "/problems/" + publicId, null, other);
+    }
+
+    private static final Map<String, String> CODE = Map.of("language", "cpp", "sourceCode", "int main(){}");
+
+    @Test
+    void classAcForSharedProblemCountsInStatsAndPersonalHistoryOnly() throws Exception {
+        String path = create(payload());
+        call(204, "POST", path + "/publish", null, owner);
+        String history = classroom + "/submissions";
+        var result = call(201, "POST", path + "/problems/" + publicId + "/submissions", CODE, learner);
+        long id = result.get("id").asLong();
+        org.mockito.Mockito.verify(judge).judge(id);
+        jdbc.update("update submissions set status='COMPLETED', verdict='AC' where id=?", id);
+        call(200, "GET", "/submissions/" + id, null, learner);
+        call(404, "GET", "/submissions/" + id, null, other);
+        call(404, "GET", "/submissions/" + id, null, null);
+        assertEquals(1, call(200, "GET", "/submissions/me", null, learner).get("totalElements").asInt());
+        assertEquals(0, call(200, "GET", "/submissions", null, null).get("totalElements").asInt());
+        assertEquals(1, call(200, "GET", "/problems/me/solved", null, learner).get("totalElements").asInt());
+        assertEquals(1, call(200, "GET", "/problems/" + learnerId + "/solved?difficulty=EASY&size=1",
+                null, null).get("totalElements").asInt());
+        var profile = call(200, "GET", "/users/profile/" + learnerId, null, null);
+        assertEquals(1, profile.get("submissionCount").asInt());
+        assertEquals(1, profile.get("acceptedSubmissionCount").asInt());
+        assertEquals(1, profile.get("solvedCount").asInt());
+        var detail = call(200, "GET", "/problems/" + publicId, null, null);
+        assertEquals(1, detail.get("judgedSubmissionCount").asInt());
+        assertEquals(100, detail.get("acceptanceRate").asInt());
+        var practice = new HashMap<String, Object>(CODE);
+        practice.put("problemId", publicId);
+        long free = call(201, "POST", "/submissions", practice, learner).get("id").asLong();
+        jdbc.update("update submissions set status='COMPLETED', verdict='WA' where id=?", free);
+        assertEquals(50, call(200, "GET", "/problems/" + publicId, null, null).get("acceptanceRate").asInt());
+        assertEquals(2, call(200, "GET", "/submissions/me?size=1", null, learner).get("totalElements").asInt());
+        assertEquals(0, submissions.countUnsolvedProblemsByUserId(learnerId));
+        assertEquals(0, call(200, "GET", "/problems/me/unsolved", null, learner).get("totalElements").asInt());
+        var feed = call(200, "GET", "/submissions?problemId=" + publicId + "&size=1", null, null);
+        assertEquals(1, feed.get("totalElements").asInt());
+        assertEquals(free, feed.at("/content/0/id").asLong());
+        call(404, "GET", history + "/" + free, null, learner);
+        assertEquals(id, call(200, "GET", history + "?size=1", null, owner).at("/content/0/id").asLong());
+        assertEquals(0, call(200, "GET", history + "?userId=" + learnerId, null, other).get("totalElements").asInt());
+        call(404, "GET", history + "/" + id, null, other);
+        for (var who : List.of(owner, learner)) {
+            assertEquals(CODE.get("sourceCode"), call(200, "GET", history + "/" + id, null, who)
+                    .get("sourceCode").asString());
+        }
+        jdbc.update("update problems set status='DISABLED' where id=?", publicId);
+        call(404, "GET", "/submissions/" + free, null, learner);
+        call(404, "POST", "/submissions", practice, other);
+        assertEquals(0, call(200, "GET", "/submissions", null, null).get("totalElements").asInt());
+        call(204, "POST", classroom + "/leave", null, learner);
+        call(403, "GET", history + "/" + id, null, learner);
+    }
+
+    @Test
+    void enforcesAssignmentRulesAndPreservesAttempts() throws Exception {
+        var input = payload();
+        input.put("maxAttempts", 1);
+        input.put("allowLate", true);
+        input.put("dueAt", Instant.now().minusSeconds(60).toString());
+        input.put("audience", "SELECTED_MEMBERS");
+        input.put("recipientIds", List.of(learnerId));
+        String path = create(input);
+        String submit = path + "/problems/" + privateId + "/submissions";
+        call(404, "POST", submit, CODE, learner);
+        call(204, "POST", path + "/publish", null, owner);
+        call(404, "POST", submit, CODE, other);
+        call(403, "POST", submit, CODE, owner);
+        call(400, "POST", submit, Map.of("language", "java", "sourceCode", "demo"), learner);
+        var first = call(201, "POST", submit, CODE, learner);
+        assertTrue(first.get("late").asBoolean());
+        assertEquals(1, first.get("attemptNumber").asInt());
+        call(409, "POST", submit, CODE, learner);
+        jdbc.update("update submissions set status='FAILED' where id=?", first.get("id").asLong());
+        assertEquals(2, call(201, "POST", submit, CODE, learner).get("attemptNumber").asInt());
+        call(409, "DELETE", path, null, owner);
+        input.put("maxAttempts", 5);
+        call(409, "PUT", path, input, owner);
+        call(204, "POST", path + "/close", null, owner);
+        call(409, "POST", submit, CODE, learner);
+        assertEquals(0, call(200, "GET", "/submissions", null, null).get("totalElements").asInt());
+    }
+
+    @Test
+    void localProblemNeverContributesToPublicStatsEvenInPublicClassroom() throws Exception {
+        String path = create(payload());
+        call(204, "POST", path + "/publish", null, owner);
+        var result = call(201, "POST", path + "/problems/" + privateId + "/submissions", CODE, learner);
+        long id = result.get("id").asLong();
+        jdbc.update("update submissions set status='COMPLETED', verdict='AC' where id=?", id);
+        assertEquals(0, submissions.countByUserId(learnerId));
+        assertEquals(0, submissions.countAcceptedByUserId(learnerId));
+        assertEquals(0, submissions.countSolvedProblemsByUserId(learnerId));
+        assertTrue(submissions.findProblemSubmissionStats(List.of(privateId)).isEmpty());
+        assertEquals(0, call(200, "GET", "/problems/me/solved", null, learner).get("totalElements").asInt());
+        assertEquals(0, call(200, "GET", "/submissions", null, null).get("totalElements").asInt());
+        call(200, "GET", classroom + "/submissions/" + id, null, learner);
     }
 
     private String token(String username, String role) {

@@ -8,10 +8,9 @@ import com.codeforge.backend.assignment.repository.AssignmentProblemRepository;
 import com.codeforge.backend.assignment.repository.AssignmentRepository;
 import com.codeforge.backend.classroom.repository.ClassroomMemberRepository;
 import com.codeforge.backend.problem.dto.ProblemResponse;
-import com.codeforge.backend.problem.enums.ProblemStatus;
 import com.codeforge.backend.problem.model.Problem;
 import com.codeforge.backend.problem.repository.ProblemRepository;
-import com.codeforge.backend.problem.service.ProblemAccessService;
+import com.codeforge.backend.submission.repository.SubmissionRepository;
 import com.codeforge.backend.testcase.dto.TestCaseResponse;
 import com.codeforge.backend.testcase.repository.TestCaseRepository;
 import java.time.OffsetDateTime;
@@ -30,6 +29,7 @@ import static org.springframework.http.HttpStatus.*;
 @Service
 @Transactional
 public class AssignmentService {
+    private final SubmissionRepository submissions;
     private final AssignmentRepository assignments;
     private final AssignmentProblemRepository links;
     private final ProblemRepository problems;
@@ -38,8 +38,10 @@ public class AssignmentService {
     private final AssignmentAccessService access;
 
     AssignmentService(AssignmentRepository assignments, AssignmentProblemRepository links,
+                      SubmissionRepository submissions,
                       ProblemRepository problems, TestCaseRepository cases,
                       ClassroomMemberRepository members, AssignmentAccessService access) {
+        this.submissions = submissions;
         this.assignments = assignments;
         this.links = links;
         this.problems = problems;
@@ -75,7 +77,7 @@ public class AssignmentService {
     public ProblemResponse problem(long id, long problemId, long user) {
         var view = access.view(id, user, OffsetDateTime.now());
         if (!view.showContent() || !links.existsByAssignmentIdAndProblemId(id, problemId)) throw missing();
-        Problem p = problems.findById(problemId).filter(this::eligible).orElseThrow(AssignmentAccessService::missing);
+        Problem p = problems.findById(problemId).filter(p2 -> p2.availableForAssignment(view.assignment().getClassroomId())).orElseThrow(AssignmentAccessService::missing);
         var samples = cases.findSampleByProblemId(problemId).stream()
                 .map(t -> new TestCaseResponse(t.getId(), problemId, t.getInput(), t.getExpectedOutput(),
                         true, t.getOrderIndex(), t.getCreatedAt(), t.getUpdatedAt())).toList();
@@ -85,7 +87,7 @@ public class AssignmentService {
     public AssignmentResponse create(long classroomId, long user, AssignmentRequest input) {
         access.requireManager(classroomId, user);
         validate(classroomId, input);
-        checkProblems(input.problems(), user);
+        checkProblems(input.problems(), classroomId);
         var a = assignments.save(new Assignment(classroomId, user, input));
         insertProblems(a.getId(), input.problems());
         return response(a, true, true, OffsetDateTime.now());
@@ -98,12 +100,20 @@ public class AssignmentService {
         if (status == ARCHIVED) throw conflict();
         validate(a.getClassroomId(), input);
         if (status != DRAFT && input.problems().isEmpty()) throw conflict();
-        checkProblems(input.problems(), user);
+        checkProblems(input.problems(), a.getClassroomId());
+        boolean changeProblems = !currentProblems(id).equals(input.problems());
+        if (submissions.hasSubmissions(id) && (changeProblems || a.getAudience() != input.audience()
+                || !a.getRecipients().equals(input.recipientIds()) || !a.getLanguages().equals(input.languages())
+                || !Objects.equals(a.getMaxAttempts(), input.maxAttempts())
+                || !Objects.equals(a.getOpensAt() == null ? null : a.getOpensAt().toInstant(),
+                                   input.opensAt() == null ? null : input.opensAt().toInstant()))) {
+            throw new ResponseStatusException(CONFLICT, "CODE_ASSIGNMENT_HAS_SUBMISSIONS");
+        }
         a.update(input);
         if (status != DRAFT && status != SCHEDULED && a.getOpensAt() != null && a.getOpensAt().isAfter(now)) {
             throw conflict();
         }
-        if (!currentProblems(id).equals(input.problems())) {
+        if (changeProblems) {
             links.deleteByAssignmentId(id);
             links.flush();
             insertProblems(id, input.problems());
@@ -144,18 +154,13 @@ public class AssignmentService {
         }
     }
 
-    private boolean eligible(Problem p) {
-        return p.getRevisionOf() == null && (p.isPrivateProblem()
-                ? p.getStatus() == ProblemStatus.READY : p.getStatus() == ProblemStatus.PUBLISHED);
-    }
-
-    private void checkProblems(List<AssignmentProblemRequest> items, long user) {
+    private void checkProblems(List<AssignmentProblemRequest> items, long classroomId) {
         if (items.isEmpty()) return;
         var ids = items.stream().map(AssignmentProblemRequest::problemId).distinct().sorted().toList();
         if (ids.size() != items.size()) throw new IllegalArgumentException("CODE_ASSIGNMENT_DUPLICATE_PROBLEM");
         var selected = problems.findSelectedForUpdate(ids);
         if (selected.size() != ids.size() || selected.stream().anyMatch(p ->
-                !eligible(p) || (p.isPrivateProblem() && !ProblemAccessService.isOwner(p, user)))) {
+                !p.availableForAssignment(classroomId))) {
             throw new ResponseStatusException(NOT_FOUND, "CODE_ASSIGNMENT_PROBLEM_UNAVAILABLE");
         }
     }
@@ -166,7 +171,7 @@ public class AssignmentService {
         checkRecipients(a.getClassroomId(), a.getAudience(), a.getRecipients());
         var items = currentProblems(id);
         if (items.isEmpty()) throw new IllegalArgumentException("CODE_ASSIGNMENT_PROBLEMS_REQUIRED");
-        checkProblems(items, user);
+        checkProblems(items, a.getClassroomId());
         var now = OffsetDateTime.now();
         a.publish(now);
         if (a.statusAt(now) == CLOSED) throw conflict();
@@ -184,7 +189,7 @@ public class AssignmentService {
         var now = OffsetDateTime.now();
         if (a.statusAt(now) != CLOSED) throw conflict();
         checkRecipients(a.getClassroomId(), a.getAudience(), a.getRecipients());
-        checkProblems(currentProblems(id), user);
+        checkProblems(currentProblems(id), a.getClassroomId());
         a.reopen();
         if (a.statusAt(now) == CLOSED) throw conflict();
     }
@@ -197,6 +202,9 @@ public class AssignmentService {
 
     public void delete(long id, long user) {
         Assignment a = access.forUpdate(id, user);
+        if (submissions.hasSubmissions(id)) {
+            throw new ResponseStatusException(CONFLICT, "CODE_ASSIGNMENT_HAS_SUBMISSIONS");
+        }
         links.deleteByAssignmentId(id);
         assignments.delete(a);
     }

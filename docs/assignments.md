@@ -27,9 +27,9 @@ Gửi `POST /api/classrooms/{classroomId}/assignments` với nội dung như ví
 
 - Mặc định `ALL_MEMBERS` áp dụng cho toàn lớp, kể cả học viên vào sau. Bỏ qua `recipientIds` trong trường hợp này. Với `SELECTED_MEMBERS`, danh sách phải gồm ít nhất một học viên đang hoạt động trong lớp.
 - Bản nháp có thể chỉ có tiêu đề. Khi công bố cần ít nhất một đề. Mỗi đề xuất hiện một lần và có điểm nguyên dương. Thứ tự trong mảng quyết định thứ tự hiển thị. Tổng điểm được tính từ các đề.
-- Chọn đề gốc `PUBLIC + PUBLISHED` hoặc đề `PRIVATE + READY` của chính người giao. Bài tập tham chiếu đề hiện tại. Nếu tác giả cập nhật đề công khai qua revision, nội dung bài tập cũng thay đổi.
-- Khi còn liên kết với bài tập, kể cả bản nháp hoặc lớp lưu trữ, không thể xóa đề hoặc đưa đề riêng về nháp. Lớp đã xóa mềm được bỏ qua khi kiểm tra.
-- Bỏ trống `languages` để dùng mọi ngôn ngữ hỗ trợ (`CPP`, `JAVA`, `PYTHON`). Bỏ trống `maxAttempts` để không giới hạn lượt nộp mỗi đề. Phase 2B lưu các thiết lập này. Phase 3 sẽ áp dụng khi nộp bài.
+- Chọn đề gốc `PUBLISHED` từ kho chung hoặc [đề nội bộ](classroom-problems.md) ở trạng thái `READY` của chính lớp đó. Bài tập tham chiếu đề hiện tại. Nếu tác giả cập nhật đề công khai qua revision, nội dung bài tập cũng thay đổi.
+- Khi còn liên kết với bài tập, kể cả bản nháp hoặc lớp lưu trữ, không thể xóa đề hoặc đưa đề riêng về nháp. Liên kết trong lớp đã xóa mềm chỉ được gỡ nếu chưa có bài nộp.
+- Bỏ trống `languages` để dùng mọi ngôn ngữ hỗ trợ (`CPP`, `JAVA`, `PYTHON`). Bỏ trống `maxAttempts` để không giới hạn lượt nộp mỗi đề. Các giới hạn được kiểm tra khi nộp.
 
 ## Quản lý và truy cập
 
@@ -46,3 +46,23 @@ Gửi `POST /api/classrooms/{classroomId}/assignments` với nội dung như ví
 | `DELETE /api/assignments/{id}` | Xóa bài tập và các liên kết, giữ nguyên đề gốc. |
 
 Khi công bố, bài mở ngay nếu bỏ qua `opensAt`. Trước giờ mở, học viên được giao chỉ xem thông tin cơ bản. Hướng dẫn, danh sách đề và nội dung đề được ẩn. Từ đúng `dueAt`, bài chuyển sang `CLOSED` hoặc `LATE` nếu cho nộp muộn. Bật `allowLate` cần có `dueAt`. Nếu không đặt `closesAt`, thời gian nộp muộn kéo dài đến khi đóng thủ công. Khi bài đã đóng hoặc lưu trữ, học viên được giao vẫn có thể xem lại nội dung.
+
+## Nộp bài và thống kê
+
+Học viên nộp qua `POST /api/assignments/{assignmentId}/problems/{problemId}/submissions` với `{"language":"cpp","sourceCode":"int main(){}"}`. API lấy lớp và đề từ liên kết bài tập, kiểm tra quyền học viên, giờ mở, ngôn ngữ và số lượt nộp. `late` ghi nhận tình trạng muộn lúc gửi. `attemptNumber` là số thứ tự lần gửi. Lần gặp lỗi hệ thống vẫn có số thứ tự nhưng không tiêu hao hạn mức.
+
+Khi đã có bài nộp, không thể xóa bài tập, thay đề, thứ tự, điểm, người nhận, giờ mở, ngôn ngữ hoặc số lượt. Giáo viên vẫn có thể cập nhật tiêu đề, hướng dẫn và hạn nộp.
+
+- `GET /api/classrooms/{classroomId}/submissions` hỗ trợ `assignmentId`, `problemId`, `userId`, `page` và `size`. Học viên chỉ thấy bài của mình. Chủ lớp, giáo viên và trợ giảng xem được cả lớp.
+- `GET /api/classrooms/{classroomId}/submissions/{id}` trả chi tiết theo quyền trong lớp.
+- `GET /api/submissions` chỉ liệt kê bài luyện tập tự do của đề đang xuất bản ở kho chung. Các danh sách submission công khai theo người dùng cũng loại bài nộp lớp.
+
+| Dữ liệu | Nộp trong lớp cho đề kho chung đang PUBLISHED | Nộp cho đề nội bộ |
+|---|---|---|
+| Tổng lượt chấm và tỷ lệ AC của đề kho chung | Có, theo quy tắc verdict hiện tại | Không |
+| Số đề đã giải, số lượt AC, tổng lượt nộp và phân bố độ khó trên hồ sơ | Có | Không |
+| Lịch sử toàn hệ thống và bài nộp gần đây công khai | Không | Không |
+| Lịch sử cá nhân ở `/api/submissions/me` | Có | Không |
+| Lịch sử trong lớp | Có | Có |
+
+Khi cùng một người giải một đề trong nhiều lớp, mỗi bài nộp được tính một lần. Số đề đã giải và phân bố độ khó chỉ tính một lần cho mỗi ID đề.

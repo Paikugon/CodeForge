@@ -46,19 +46,21 @@ public class SubmissionService {
     }
 
     public SubmissionResponse create(SubmissionRequest request, long userId) {
-        return create(request, userId, false);
-    }
-
-    public SubmissionResponse create(SubmissionRequest request, long userId, boolean isAdmin) {
         Problem problem = problemRepository.findById(request.problemId())
-                .filter(p -> !p.isPrivateProblem() && p.getRevisionOf() == null && (isAdmin || p.getStatus() == ProblemStatus.PUBLISHED))
+                .filter(p -> !p.isClassroomProblem() && p.getRevisionOf() == null && p.getStatus() == ProblemStatus.PUBLISHED)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         PROBLEM_NOT_FOUND));
 
-        if (!request.language().equalsIgnoreCase("cpp")
-                && !request.language().equalsIgnoreCase("java")
-                && !request.language().equalsIgnoreCase("python")) {
+        requireReady(problem, request.language());
+        Submission submission = new Submission(request.problemId(), userId, request.language(), request.sourceCode());
+        return dispatch(submissionRepository.saveAndFlush(submission));
+    }
+
+    static void requireReady(Problem problem, String language) {
+        if (!language.equalsIgnoreCase("cpp")
+                && !language.equalsIgnoreCase("java")
+                && !language.equalsIgnoreCase("python")) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     UNSUPPORTED_LANGUAGE);
@@ -71,16 +73,9 @@ public class SubmissionService {
                     PROBLEM_TEST_CASES_NOT_READY);
         }
 
-        Submission submission = new Submission(
-                request.problemId(),
-                userId,
-                request.language(),
-                request.sourceCode());
+    }
 
-        submission.setStatus(SubmissionStatus.PENDING);
-
-        Submission saved = submissionRepository.saveAndFlush(submission);
-
+    SubmissionResponse dispatch(Submission saved) {
         try {
             submissionJudgeService.judge(saved.getId());
         } catch (TaskRejectedException exception) {
@@ -95,7 +90,7 @@ public class SubmissionService {
 
     @Transactional(readOnly = true)
     public SubmissionResponse getById(Long id, long userId) {
-        Submission submission = submissionRepository.findById(id)
+        Submission submission = submissionRepository.findVisibleById(id, userId)
                 .orElseThrow(() -> new ResponseStatusException(
                         NOT_FOUND, SUBMISSION_NOT_FOUND));
         boolean isOwner = Long.valueOf(userId).equals(submission.getUserId());
@@ -106,14 +101,10 @@ public class SubmissionService {
     public Page<SubmissionListResponse> getAll(
             Long problemId,
             Pageable pageable) {
-        if (problemId == null) {
-            return submissionRepository.findAllSummaries(pageable);
-        }
-
-        return submissionRepository.findSummaryByProblemId(problemId, pageable);
+        return submissionRepository.findSummaries(false, null, problemId, null, pageable);
     }
 
-    private SubmissionResponse toResponse(Submission submission) {
+    SubmissionResponse toResponse(Submission submission) {
         return toResponse(submission, true);
     }
 
@@ -143,7 +134,8 @@ public class SubmissionService {
                 includePrivateInfo ? submission.getFailedOutput() : null,
                 includePrivateInfo ? toFailedTestCaseResponse(submission) : null,
                 submission.getCreatedAt(),
-                submission.getUpdatedAt());
+                submission.getUpdatedAt(),
+                submission.getAssignmentProblemId(), submission.getLate(), submission.getAttemptNumber());
     }
 
     private FailedTestCaseResponse toFailedTestCaseResponse(
@@ -167,8 +159,7 @@ public class SubmissionService {
             SubmissionVerdict verdict,
             Pageable pageable) {
 
-        return submissionRepository.findSummariesByUserId(
-                userId, problemId, verdict, pageable);
+        return submissionRepository.findSummaries(true, userId, problemId, verdict, pageable);
     }
 
     @Transactional(readOnly = true)
@@ -177,7 +168,6 @@ public class SubmissionService {
             Long problemId,
             SubmissionVerdict verdict,
             Pageable pageable) {
-        return submissionRepository.findSummariesByUserId(
-                userId, problemId, verdict, pageable);
+        return submissionRepository.findSummaries(false, userId, problemId, verdict, pageable);
     }
 }
