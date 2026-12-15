@@ -48,7 +48,7 @@ public class TestCaseController {
     }
 
     @PostMapping
-    @PreAuthorize("@problemAccess.canManagePublic(#p0, authentication) or @problemAccess.canAddTestCases(#p0, authentication)")
+    @PreAuthorize("@problemAccess.canManageTestCases(#p0, authentication) or @problemAccess.canAddTestCases(#p0, authentication)")
     public ResponseEntity<TestCaseResponse> create(
             @PathVariable Long problemId,
             @Valid @RequestBody TestCaseRequest request,
@@ -60,7 +60,7 @@ public class TestCaseController {
     }
 
     @GetMapping
-    @PreAuthorize("@problemAccess.canManagePublic(#p0, authentication) or @problemAccess.canReadTestCases(#p0, authentication)")
+    @PreAuthorize("@problemAccess.canManageTestCases(#p0, authentication) or @problemAccess.canReadTestCases(#p0, authentication)")
     public Page<TestCaseResponse> findAll(
             @PathVariable Long problemId,
             @RequestParam(required = false) String page,
@@ -73,7 +73,7 @@ public class TestCaseController {
     }
 
     @PostMapping("/batch")
-    @PreAuthorize("@problemAccess.canManagePublic(#p0, authentication) or @problemAccess.canAddTestCases(#p0, authentication)")
+    @PreAuthorize("@problemAccess.canManageTestCases(#p0, authentication) or @problemAccess.canAddTestCases(#p0, authentication)")
     @ResponseStatus(HttpStatus.CREATED)
     public List<TestCaseResponse> createBatch(
             @PathVariable Long problemId,
@@ -83,7 +83,7 @@ public class TestCaseController {
     }
 
     @PutMapping("/{testCaseId}")
-    @PreAuthorize("@problemAccess.canManagePublic(#p0, authentication) or @problemAccess.canEditDraft(#p0, authentication)")
+    @PreAuthorize("@problemAccess.canManageTestCases(#p0, authentication) or @problemAccess.canEditDraft(#p0, authentication)")
     public TestCaseResponse update(
             @PathVariable Long problemId,
             @PathVariable Long testCaseId,
@@ -94,7 +94,7 @@ public class TestCaseController {
     }
 
     @DeleteMapping("/{testCaseId}")
-    @PreAuthorize ("@problemAccess.canManagePublic(#p0, authentication) or @problemAccess.canEditDraft(#p0, authentication)")
+    @PreAuthorize ("@problemAccess.canManageTestCases(#p0, authentication) or @problemAccess.canEditDraft(#p0, authentication)")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(
             @PathVariable Long problemId,
@@ -104,13 +104,13 @@ public class TestCaseController {
     }
 
     @GetMapping("/status")
-    @PreAuthorize("@problemAccess.canManagePublic(#p0, authentication) or @problemAccess.canReadSyncStatus(#p0, authentication)")
+    @PreAuthorize("@problemAccess.canManageTestCases(#p0, authentication) or @problemAccess.canReadSyncStatus(#p0, authentication)")
     public TestCaseService.Status status(@PathVariable Long problemId) {
         return testCaseService.status(problemId);
     }
 
     @GetMapping("/summaries")
-    @PreAuthorize ("@problemAccess.canManagePublic(#p0, authentication) or @problemAccess.canReadTestCases(#p0, authentication)")
+    @PreAuthorize ("@problemAccess.canManageTestCases(#p0, authentication) or @problemAccess.canReadTestCases(#p0, authentication)")
     public Page<TestCaseSummary> summaries(@PathVariable Long problemId,
             @RequestParam(required = false) String page, @RequestParam(required = false) String size,
             @PageableDefault(size = 20, sort = { "orderIndex", "id" }) Pageable pageable) {
@@ -119,13 +119,13 @@ public class TestCaseController {
     }
 
     @GetMapping("/{testCaseId}")
-    @PreAuthorize ("@problemAccess.canManagePublic(#p0, authentication) or @problemAccess.canReadTestCases(#p0, authentication)")
+    @PreAuthorize ("@problemAccess.canManageTestCases(#p0, authentication) or @problemAccess.canReadTestCases(#p0, authentication)")
     public TestCaseResponse getOne(@PathVariable Long problemId, @PathVariable Long testCaseId) {
         return testCaseService.getOne(problemId, testCaseId);
     }
 
     @PatchMapping("/batch")
-    @PreAuthorize("@problemAccess.canManagePublic(#p0, authentication) or @problemAccess.canEditDraft(#p0, authentication)")
+    @PreAuthorize("@problemAccess.canManageTestCases(#p0, authentication) or @problemAccess.canEditDraft(#p0, authentication)")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void updateBatch(@PathVariable Long problemId,
             @Valid @RequestBody TestCaseBatchUpdateRequest request, Authentication authentication) {
@@ -133,7 +133,7 @@ public class TestCaseController {
     }
 
     @PostMapping("/batch-delete")
-    @PreAuthorize("@problemAccess.canManagePublic(#p0, authentication) or @problemAccess.canEditDraft(#p0, authentication)")
+    @PreAuthorize("@problemAccess.canManageTestCases(#p0, authentication) or @problemAccess.canEditDraft(#p0, authentication)")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteBatch(@PathVariable Long problemId,
             @Valid @RequestBody TestCaseSelectionRequest request, Authentication authentication) {
@@ -141,14 +141,14 @@ public class TestCaseController {
     }
 
     @PostMapping(value = "/import/preview", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("@problemAccess.canManagePublic(#p0, authentication) or @problemAccess.canAddTestCases(#p0, authentication)")
+    @PreAuthorize("@problemAccess.canManageTestCases(#p0, authentication) or @problemAccess.canAddTestCases(#p0, authentication)")
     public TestCaseImportService.Preview preview(@PathVariable Long problemId,
             @RequestPart("files") List<MultipartFile> files) {
         return importService.preview(problemId, files);
     }
 
     @PostMapping(value = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("@problemAccess.canManagePublic(#p0, authentication) or @problemAccess.canAddTestCases(#p0, authentication)")
+    @PreAuthorize("@problemAccess.canManageTestCases(#p0, authentication) or @problemAccess.canAddTestCases(#p0, authentication)")
     @ResponseStatus(HttpStatus.CREATED)
     public TestCaseImportService.Imported importFiles(@PathVariable Long problemId,
             @RequestPart("files") List<MultipartFile> files,

@@ -1,7 +1,6 @@
 package com.codeforge.backend.problem.dto;
 
 import com.codeforge.backend.problem.enums.ProblemDifficulty;
-import com.codeforge.backend.problem.enums.ProblemVisibility;
 import com.codeforge.backend.problem.enums.ProblemStatus;
 import com.codeforge.backend.problem.model.Problem;
 import com.codeforge.backend.submission.dto.ProblemSubmissionStats;
@@ -27,7 +26,7 @@ public record ProblemResponse(
         @JsonInclude(JsonInclude.Include.NON_NULL) Boolean spjEnabled,
         @JsonInclude(JsonInclude.Include.NON_NULL) String spjSource,
         ProblemStatus status,
-        ProblemVisibility visibility,
+        Long classroomId,
         @JsonInclude(JsonInclude.Include.NON_NULL) String reviewNote,
         @JsonInclude(JsonInclude.Include.NON_NULL) UUID reviewToken,
         OffsetDateTime createdAt,
@@ -65,7 +64,7 @@ public record ProblemResponse(
                 includeAuthoringDetails ? problem.isSpjEnabled() : null,
                 includeAuthoringDetails ? problem.getSpjSource() : null,
                 problem.getStatus(),
-                problem.getVisibility(),
+                problem.getClassroomId(),
                 includeAuthoringDetails ? problem.getReviewNote() : null,
                 includeAuthoringDetails ? problem.getReviewToken() : null,
                 problem.getCreatedAt(),
@@ -84,7 +83,7 @@ public record ProblemResponse(
 
         return new ProblemResponse(
                 id, revisionOf, title, createdBy, slug, difficulty, description, timeLimitMs, memoryLimitMb,
-                spjEnabled, spjSource, status, visibility, reviewNote, reviewToken, createdAt, updatedAt, tags, testCases,
+                spjEnabled, spjSource, status, classroomId, reviewNote, reviewToken, createdAt, updatedAt, tags, testCases,
                 stats.acceptedSubmissionCount(), stats.judgedSubmissionCount(),
                 stats.acceptanceRate());
     }

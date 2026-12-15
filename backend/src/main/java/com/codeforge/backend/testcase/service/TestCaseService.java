@@ -3,6 +3,7 @@ package com.codeforge.backend.testcase.service;
 import com.codeforge.backend.problem.enums.SyncStatus;
 import com.codeforge.backend.problem.model.Problem;
 import com.codeforge.backend.problem.service.ProblemAccessService;
+import com.codeforge.backend.classroom.service.ClassroomAccessService;
 import com.codeforge.backend.problem.repository.ProblemRepository;
 import com.codeforge.backend.testcase.dto.TestCaseRequest;
 import com.codeforge.backend.testcase.dto.TestCaseResponse;
@@ -34,11 +35,15 @@ public class TestCaseService {
     private final ProblemRepository problemRepository;
     private final ApplicationEventPublisher eventPublisher;
 
+    private final ClassroomAccessService classrooms;
+
     public TestCaseService(
+            ClassroomAccessService classrooms,
             TestCaseRepository testCaseRepository,
             ProblemRepository problemRepository,
             ApplicationEventPublisher eventPublisher) {
 
+        this.classrooms = classrooms;
         this.testCaseRepository = testCaseRepository;
         this.problemRepository = problemRepository;
         this.eventPublisher = eventPublisher;
@@ -218,13 +223,21 @@ public class TestCaseService {
 
     private Problem lockProblemForTestCaseChange(
             Long problemId, Authentication authentication, boolean addingTestCases) {
+        problemRepository.findClassroomId(problemId).ifPresent(room -> {
+            classrooms.active(room);
+            classrooms.manager(room, Long.parseLong(authentication.getName()));
+        });
         Problem problem = problemRepository
                 .findByIdForTestCaseUpdate(problemId)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         PROBLEM_NOT_FOUND));
 
-        boolean canManageProblems = !problem.isPrivateProblem() && ProblemAccessService.canManageProblems(authentication);
+        if (problem.isClassroomProblem()) {
+            ProblemAccessService.requireEditableVersion(problem);
+            return problem;
+        }
+        boolean canManageProblems = ProblemAccessService.canManageProblems(authentication);
         boolean ownerCanChange = addingTestCases
                 ? ProblemAccessService.canAddOwnedTestCases(problem, authentication)
                 : ProblemAccessService.canEditOwnedDraft(problem, authentication);

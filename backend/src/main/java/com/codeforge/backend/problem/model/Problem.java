@@ -11,7 +11,6 @@ import org.hibernate.annotations.Generated;
 import org.hibernate.generator.EventType;
 
 import com.codeforge.backend.problem.enums.ProblemDifficulty;
-import com.codeforge.backend.problem.enums.ProblemVisibility;
 import com.codeforge.backend.tag.model.Tag;
 import com.codeforge.backend.user.model.User;
 import com.codeforge.backend.problem.enums.ProblemStatus;
@@ -85,21 +84,26 @@ public class Problem {
     @Column(name = "status", nullable = false, length = 30)
     private ProblemStatus status = ProblemStatus.DRAFT;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 12, updatable = false)
-    private ProblemVisibility visibility = ProblemVisibility.PUBLIC;
+    @Column(name = "classroom_id", updatable = false)
+    private Long classroomId;
 
-    public ProblemVisibility getVisibility() {
-        return visibility;
+    public Long getClassroomId() {
+        return classroomId;
     }
 
-    public boolean isPrivateProblem() {
-        return visibility == ProblemVisibility.PRIVATE;
+    public boolean availableForAssignment(long roomId) {
+        if (revisionOf != null) return false;
+        return classroomId == null ? status == ProblemStatus.PUBLISHED
+                : classroomId == roomId && status == ProblemStatus.READY;
     }
 
-    public void makePrivate() {
-        if (id != null || createdBy == null) throw new IllegalStateException("Private drafts require an author");
-        visibility = ProblemVisibility.PRIVATE;
+    public boolean isClassroomProblem() {
+        return classroomId != null;
+    }
+
+    public void assignToClassroom(long classroomId) {
+        if (id != null || createdBy == null) throw new IllegalStateException("Classroom drafts require an author");
+        this.classroomId = classroomId;
     }
 
     @ManyToMany(fetch = FetchType.LAZY)

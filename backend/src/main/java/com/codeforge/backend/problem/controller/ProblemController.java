@@ -8,7 +8,6 @@ import com.codeforge.backend.problem.dto.ProblemReviewRequest;
 import com.codeforge.backend.problem.dto.RunCodeRequest;
 import com.codeforge.backend.problem.dto.RunCodeResponse;
 import com.codeforge.backend.problem.enums.ProblemStatus;
-import com.codeforge.backend.problem.enums.ProblemVisibility;
 import com.codeforge.backend.problem.dto.PublicDraftRequest;
 import com.codeforge.backend.problem.service.ProblemService;
 import com.codeforge.backend.problem.service.RunCodeService;
@@ -105,7 +104,7 @@ public class ProblemController {
     @GetMapping("/me/authored")
     public Page<ProblemListResponse> findAuthoredByCurrentUser(
             @AuthenticationPrincipal Jwt jwt,
-            @RequestParam(required = false) ProblemVisibility visibility,
+            @RequestParam(required = false) Long classroomId,
             @RequestParam(required = false) String page,
             @RequestParam(required = false) String size,
             @RequestParam(required = false) ProblemStatus status,
@@ -113,7 +112,7 @@ public class ProblemController {
             @RequestParam(required = false) ProblemDifficulty difficulty,
             @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
         PaginationValidator.validate(page, size, 100);
-        return problemService.findAuthored(Long.parseLong(jwt.getSubject()), visibility, status, difficulty, tagIds, pageable);
+        return problemService.findAuthored(Long.parseLong(jwt.getSubject()), classroomId, status, difficulty, tagIds, pageable);
     }
 
     @GetMapping("/me/solved")

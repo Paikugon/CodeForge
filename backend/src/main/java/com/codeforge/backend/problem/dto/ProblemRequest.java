@@ -1,7 +1,6 @@
 package com.codeforge.backend.problem.dto;
 
 import com.codeforge.backend.problem.enums.ProblemDifficulty;
-import com.codeforge.backend.problem.enums.ProblemVisibility;
 import com.codeforge.backend.testcase.dto.TestCaseRequest;
 
 import jakarta.validation.Valid;
@@ -35,7 +34,7 @@ public record ProblemRequest(
 
 		@Size(max = 100) List<@NotNull @Valid TestCaseRequest> testCases,
 
-		ProblemVisibility visibility
+		@Positive Long classroomId
 	) {
 
 	public ProblemRequest {

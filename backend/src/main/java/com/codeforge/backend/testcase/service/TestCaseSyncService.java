@@ -69,7 +69,7 @@ public class TestCaseSyncService {
     public void retrySync(Long problemId, Authentication authentication) throws IOException {
         Problem problem = problemRepository.findByIdForTestCaseUpdate(problemId)
                 .orElseThrow(() -> new ProblemNotFoundException(problemId));
-        if (problem.isPrivateProblem() || !ProblemAccessService.canManageProblems(authentication)
+        if (problem.isClassroomProblem() || !ProblemAccessService.canManageProblems(authentication)
                 && !(problem.getStatus() == ProblemStatus.PUBLISHED
                         && ProblemAccessService.isOwner(problem, authentication))) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, FORBIDDEN);

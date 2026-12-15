@@ -39,6 +39,14 @@ public class ClassroomAccessService {
         return m != null && m.getState().equals("ACTIVE") ? m.getRole() : null;
     }
 
+    public boolean canManage(long id, Long user) {
+        if (user == null) return false;
+        ClassroomRole role = role(id, user);
+        return (role == OWNER || role == TEACHER) && repository.findById(id)
+                .filter(c -> c.getStatus() == ClassroomStatus.ACTIVE || c.getStatus() == ClassroomStatus.ARCHIVED)
+                .isPresent();
+    }
+
     public ClassroomRole requireMember(long id, long user) {
         Classroom room = room(id, false);
         ClassroomRole role = role(id, user);

@@ -4,6 +4,7 @@ import com.codeforge.backend.judge.dto.RunCodeResult;
 import com.codeforge.backend.judge.service.JudgeService;
 import com.codeforge.backend.problem.dto.RunCodeRequest;
 import com.codeforge.backend.problem.dto.RunCodeResponse;
+import com.codeforge.backend.classroom.service.ClassroomAccessService;
 import com.codeforge.backend.problem.enums.ProblemStatus;
 import com.codeforge.backend.problem.model.Problem;
 import com.codeforge.backend.problem.repository.ProblemRepository;
@@ -20,11 +21,15 @@ public class RunCodeService {
     private final ProblemRepository problemRepository;
     private final JudgeService judgeService;
 
+    private final ClassroomAccessService classrooms;
+
     public RunCodeService(
+            ClassroomAccessService classrooms,
             ProblemRepository problemRepository,
             JudgeService judgeService) {
 
         this.problemRepository = problemRepository;
+        this.classrooms = classrooms;
         this.judgeService = judgeService;
     }
 
@@ -38,8 +43,8 @@ public class RunCodeService {
 
     public RunCodeResponse run(Long problemId, RunCodeRequest request, boolean isAdmin, Long userId) {
         Problem problem = problemRepository.findById(problemId)
-                .filter(p -> p.isPrivateProblem()
-                        ? ProblemAccessService.isOwner(p, userId) && p.getStatus() != ProblemStatus.DISABLED
+                .filter(p -> p.isClassroomProblem()
+                        ? classrooms.canManage(p.getClassroomId(), userId) && p.getStatus() != ProblemStatus.DISABLED
                         : isAdmin || p.getStatus() == ProblemStatus.PUBLISHED)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, PROBLEM_NOT_FOUND));
