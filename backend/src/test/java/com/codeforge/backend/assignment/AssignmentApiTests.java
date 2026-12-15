@@ -13,6 +13,10 @@ import java.net.URI;
 import java.net.http.*;
 import java.time.Instant;
 import java.util.*;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -371,6 +375,44 @@ class AssignmentApiTests {
         input.put("closesAt", end.atOffset(java.time.ZoneOffset.ofHours(7)).toString());
         input.put("title", "Updated title");
         call(200, "PUT", path, input, owner);
+    }
+
+    private List<HttpResponse<String>> submitTogether(int maxAttempts) throws Exception {
+        var input = payload();
+        input.put("maxAttempts", maxAttempts);
+        var path = create(input);
+        call(204, "POST", path + "/publish", null, owner);
+        var endpoint = "/api" + path + "/problems/" + publicId + "/submissions";
+        var start = new CyclicBarrier(2);
+        Callable<HttpResponse<String>> submit = () -> {
+            start.await(5, TimeUnit.SECONDS);
+            return send("POST", endpoint, CODE, learner);
+        };
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var first = pool.submit(submit);
+            var second = pool.submit(submit);
+            return List.of(first.get(15, TimeUnit.SECONDS), second.get(15, TimeUnit.SECONDS));
+        }
+    }
+
+    @Test
+    void concurrentSubmissionsReserveDistinctNumbers() throws Exception {
+        var numbers = new ArrayList<Integer>();
+        for (var response : submitTogether(2)) {
+            assertEquals(201, response.statusCode(), response.body());
+            numbers.add(mapper.readTree(response.body()).get("attemptNumber").asInt());
+        }
+        assertEquals(List.of(1, 2), numbers.stream().sorted().toList());
+        assertEquals(2, submissions.count());
+    }
+
+    @Test
+    void concurrentSubmissionsCannotBothTakeTheLastAttempt() throws Exception {
+        var results = submitTogether(1);
+        assertEquals(List.of(201, 409), results.stream().map(HttpResponse::statusCode).sorted().toList());
+        var rejected = results.stream().filter(r -> r.statusCode() == 409).findFirst().orElseThrow();
+        assertEquals("CODE_ASSIGNMENT_ATTEMPTS_EXHAUSTED", mapper.readTree(rejected.body()).get("message").asString());
+        assertEquals(1, submissions.count());
     }
 
     private String token(String username, String role) {
