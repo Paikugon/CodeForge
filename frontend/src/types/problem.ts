@@ -33,6 +33,7 @@ export type Problem = {
 export type ProblemPage = Page<Problem>;
 
 export type ProblemDetail = {
+  classroomId?: number;
   id: number;
   revisionOf?: number;
   title: string;

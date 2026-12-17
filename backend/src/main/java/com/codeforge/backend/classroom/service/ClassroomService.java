@@ -1,5 +1,6 @@
 package com.codeforge.backend.classroom.service;
 
+import com.codeforge.backend.classroom.dto.ClassroomDetail;
 import com.codeforge.backend.classroom.dto.AdmissionResponse;
 import com.codeforge.backend.classroom.dto.ClassroomAuditResponse;
 import com.codeforge.backend.classroom.dto.ClassroomInviteRequest;
@@ -88,12 +89,13 @@ public class ClassroomService {
         return repository.mine(user, pageable);
     }
 
-    public Classroom detail(long id, long user) {
+    public ClassroomDetail detail(long id, long user) {
         Classroom room = access.room(id, false);
         if (room.getStatus() == SUSPENDED) throw missing();
-        if (access.role(id, user) == null && (room.getStatus() != ACTIVE
+        var role = access.role(id, user);
+        if (role == null && (room.getStatus() != ACTIVE
                 || (room.getVisibility() == ClassroomVisibility.PRIVATE && !invited(id, user)))) throw missing();
-        return room;
+        return new ClassroomDetail(room, role);
     }
 
     public Classroom update(long id, long user, ClassroomRequest s) {

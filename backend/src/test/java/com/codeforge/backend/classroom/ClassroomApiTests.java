@@ -78,6 +78,7 @@ class ClassroomApiTests {
         assertEquals(1, call(200, "GET", "/me/invites", null, student).get("content").size());
         call(200, "GET", path, null, student);
         call(200, "POST", "/join-by-code", code, student);
+        assertEquals("STUDENT", call(200, "GET", path, null, student).get("myRole").asString());
         call(403, "POST", path+"/invites", Map.of(), student);
         call(204, "POST", path+"/transfer-ownership", Map.of("userId", studentId), owner);
         call(403, "DELETE", path, null, owner);
@@ -109,6 +110,7 @@ class ClassroomApiTests {
         call(204, "POST", member+"/unban", null, owner);
         call(403, "GET", path+"/members", null, student);
         call(200, "POST", "/join-by-code", code, student);
+        assertEquals("STUDENT", call(200, "GET", path, null, student).get("myRole").asString());
         call(204, "POST", path+"/leave", null, student);
         call(403, "POST", "/join-by-code", code, manager);
     }

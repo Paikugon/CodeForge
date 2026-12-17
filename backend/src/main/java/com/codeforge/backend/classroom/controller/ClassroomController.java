@@ -1,5 +1,6 @@
 package com.codeforge.backend.classroom.controller;
 
+import com.codeforge.backend.classroom.dto.ClassroomDetail;
 import com.codeforge.backend.classroom.dto.AdmissionResponse;
 import com.codeforge.backend.classroom.dto.ChangeRoleRequest;
 import com.codeforge.backend.classroom.dto.ClassroomAuditResponse;
@@ -71,7 +72,7 @@ public class ClassroomController {
     }
 
     @GetMapping("/{id}")
-    public Classroom detail(@PathVariable long id,
+    public ClassroomDetail detail(@PathVariable long id,
             @AuthenticationPrincipal Jwt jwt) {
         return service.detail(id, user(jwt));
     }
