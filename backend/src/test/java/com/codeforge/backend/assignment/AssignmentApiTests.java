@@ -1,5 +1,8 @@
 package com.codeforge.backend.assignment;
 
+import com.codeforge.backend.judge.service.JudgeService;
+import com.codeforge.backend.judge.dto.RunCodeResult;
+import static org.mockito.Mockito.*;
 import com.codeforge.backend.problem.enums.ProblemStatus;
 import com.codeforge.backend.problem.model.Problem;
 import com.codeforge.backend.problem.repository.ProblemRepository;
@@ -41,6 +44,7 @@ import static org.junit.jupiter.api.Assertions.*;
         executionPhase = Sql.ExecutionPhase.BEFORE_TEST_CLASS)
 @Sql(scripts = "/db/migration/V30__assignment_submissions.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_CLASS)
 class AssignmentApiTests {
+    @MockitoBean private JudgeService runner;
     @MockitoBean private SubmissionJudgeService judge;
     @Autowired private SubmissionRepository submissions;
     @LocalServerPort private int port;
@@ -311,21 +315,32 @@ class AssignmentApiTests {
         input.put("recipientIds", List.of(learnerId));
         String path = create(input);
         String submit = path + "/problems/" + privateId + "/submissions";
+        String run = path + "/problems/" + privateId + "/run";
+        call(404, "POST", run, CODE, learner);
         call(404, "POST", submit, CODE, learner);
         call(204, "POST", path + "/publish", null, owner);
         call(404, "POST", submit, CODE, other);
         call(403, "POST", submit, CODE, owner);
         call(400, "POST", submit, Map.of("language", "java", "sourceCode", "demo"), learner);
+        call(404, "POST", run, CODE, other);
+        call(403, "POST", run, CODE, owner);
+        call(400, "POST", run, Map.of("language", "java", "sourceCode", "demo"), learner);
+        var custom = Map.of("language", "cpp", "sourceCode", "int main(){}", "input", "42");
+        when(runner.run(eq("cpp"), eq("int main(){}"), eq("42"), anyInt(), anyInt()))
+                .thenReturn(new RunCodeResult(0, "ok", 0, 1, 128, null));
+        assertEquals("ok", call(200, "POST", run, custom, learner).get("stdout").asText());
         var first = call(201, "POST", submit, CODE, learner);
         assertTrue(first.get("late").asBoolean());
         assertEquals(1, first.get("attemptNumber").asInt());
         call(409, "POST", submit, CODE, learner);
+        call(200, "POST", run, custom, learner);
         jdbc.update("update submissions set status='FAILED' where id=?", first.get("id").asLong());
         assertEquals(2, call(201, "POST", submit, CODE, learner).get("attemptNumber").asInt());
         call(409, "DELETE", path, null, owner);
         input.put("maxAttempts", 5);
         call(409, "PUT", path, input, owner);
         call(204, "POST", path + "/close", null, owner);
+        call(409, "POST", run, CODE, learner);
         call(409, "POST", submit, CODE, learner);
         assertEquals(0, call(200, "GET", "/submissions", null, null).get("totalElements").asInt());
     }

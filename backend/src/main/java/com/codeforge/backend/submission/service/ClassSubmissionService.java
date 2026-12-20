@@ -1,5 +1,11 @@
 package com.codeforge.backend.submission.service;
 
+import com.codeforge.backend.problem.service.RunCodeService;
+import com.codeforge.backend.problem.model.Problem;
+import com.codeforge.backend.assignment.model.Assignment;
+import com.codeforge.backend.assignment.model.AssignmentProblem;
+import com.codeforge.backend.problem.dto.RunCodeRequest;
+import com.codeforge.backend.problem.dto.RunCodeResponse;
 import com.codeforge.backend.assignment.enums.AssignmentStatus;
 import com.codeforge.backend.assignment.repository.AssignmentProblemRepository;
 import com.codeforge.backend.assignment.repository.AssignmentRepository;
@@ -29,6 +35,7 @@ import static org.springframework.http.HttpStatus.*;
 
 @Service
 public class ClassSubmissionService {
+    private final RunCodeService runner;
     private final SubmissionRepository submissions;
     private final SubmissionService judge;
     private final ClassroomAccessService classrooms;
@@ -38,10 +45,11 @@ public class ClassSubmissionService {
     private final ProblemRepository problems;
     private final TransactionTemplate transaction;
 
-    ClassSubmissionService(SubmissionRepository submissions, SubmissionService judge,
+    ClassSubmissionService(RunCodeService runner, SubmissionRepository submissions, SubmissionService judge,
             ClassroomAccessService classrooms, AssignmentAccessService access,
             AssignmentRepository assignments, AssignmentProblemRepository links,
             ProblemRepository problems, PlatformTransactionManager manager) {
+        this.runner = runner;
         this.submissions = submissions;
         this.judge = judge;
         this.classrooms = classrooms;
@@ -58,7 +66,16 @@ public class ClassSubmissionService {
         return judge.dispatch(Objects.requireNonNull(saved));
     }
 
-    private Submission reserve(long assignmentId, long problemId, long user, ClassSubmissionRequest input) {
+    private record Target(Assignment assignment, AssignmentProblem link, Problem problem, boolean late) {}
+
+    public RunCodeResponse run(long assignmentId, long problemId, long user, RunCodeRequest input) {
+        // Release the classroom lock before waiting for the judge.
+        Problem problem = transaction.execute(status ->
+                target(assignmentId, problemId, user, input.language()).problem());
+        return runner.runAuthorized(Objects.requireNonNull(problem), input);
+    }
+
+    private Target target(long assignmentId, long problemId, long user, String requestedLanguage) {
         long room = assignments.findClassroomId(assignmentId).orElseThrow(ClassSubmissionService::missing);
         classrooms.active(room);
         var now = OffsetDateTime.now();
@@ -74,18 +91,25 @@ public class ClassSubmissionService {
         var problem = problems.findById(problemId)
                 .filter(p -> p.availableForAssignment(room))
                 .orElseThrow(ClassSubmissionService::missing);
-        SubmissionService.requireReady(problem, input.language());
-        var language = SubmissionLanguage.valueOf(input.language().toUpperCase(Locale.ROOT));
+        SubmissionService.requireReady(problem, requestedLanguage);
+        var language = SubmissionLanguage.valueOf(requestedLanguage.toUpperCase(Locale.ROOT));
         if (!assignment.getLanguages().isEmpty() && !assignment.getLanguages().contains(language)) {
             throw new ResponseStatusException(BAD_REQUEST, "CODE_ASSIGNMENT_LANGUAGE_NOT_ALLOWED");
         }
+        return new Target(assignment, link, problem, state == AssignmentStatus.LATE);
+    }
+
+    private Submission reserve(long assignmentId, long problemId, long user, ClassSubmissionRequest input) {
+        var target = target(assignmentId, problemId, user, input.language());
+        var assignment = target.assignment();
+        var link = target.link();
         if (assignment.getMaxAttempts() != null
                 && submissions.usedAttempts(link.getId(), user) >= assignment.getMaxAttempts()) {
             throw new ResponseStatusException(CONFLICT, "CODE_ASSIGNMENT_ATTEMPTS_EXHAUSTED");
         }
         int number = Math.toIntExact(submissions.countByAssignmentProblemIdAndUserId(link.getId(), user) + 1);
         Submission submission = new Submission(problemId, user, input.language(), input.sourceCode());
-        submission.assign(link.getId(), state == AssignmentStatus.LATE, number);
+        submission.assign(link.getId(), target.late(), number);
         return submissions.saveAndFlush(submission);
     }
 

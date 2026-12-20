@@ -99,7 +99,10 @@ export function useData<T>(path: string, poll?: (data: T) => boolean) {
       q.state.data && poll?.(q.state.data) ? 4000 : false,
   });
 }
-export function useAction<T = void>(done?: (result: T) => void) {
+export function useAction<T = void>(
+  done?: (result: T) => void,
+  onError?: () => void,
+) {
   const client = useQueryClient();
   const t = useText();
   const m = useMutation({
@@ -112,6 +115,7 @@ export function useAction<T = void>(done?: (result: T) => void) {
       body: unknown;
       method: string;
     }) => apiRequest<T>("/api" + path, { method, body: JSON.stringify(body) }),
+    onError,
     onSuccess(result) {
       client.invalidateQueries({ queryKey: ["classroom"] });
       client.invalidateQueries({ queryKey: ["admin", "problem"] });

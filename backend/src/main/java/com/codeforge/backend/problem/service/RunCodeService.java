@@ -49,7 +49,11 @@ public class RunCodeService {
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, PROBLEM_NOT_FOUND));
 
-        String language = request.language().toLowerCase();
+        return runAuthorized(problem, request);
+    }
+
+    public RunCodeResponse runAuthorized(Problem problem, RunCodeRequest request) {
+        String language = request.language().toLowerCase(java.util.Locale.ROOT);
 
         if (!language.equals("cpp")
                 && !language.equals("java")

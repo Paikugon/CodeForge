@@ -96,7 +96,71 @@ try {
     render("STUDENT", path + "/2", "SCHEDULED"),
     /Two numbers|Xếp hạng/,
   );
-  console.log("Classroom role and scheduling smoke tests passed");
+  const { AssignmentWorkspace } = await vite.ssrLoadModule(
+    "/src/pages/classrooms/Assignment.tsx",
+  );
+  const { ThemeProvider } = await vite.ssrLoadModule(
+    "/src/context/ThemeContext.tsx",
+  );
+  const assignment = "/assignments/2";
+  const problem = assignment + "/problems/7";
+  const storage = new Map([
+    ["codeforge.accessToken", "mock"],
+    ["codeforge.draft/1" + problem + "/language", "python"],
+    ["codeforge.draft/1" + problem + "/python", "print(42)"],
+  ]);
+  localStorage.getItem = (key) => storage.get(key) ?? null;
+  function workspace(usedAttempts, open = true, studentId = 1) {
+    const client = new QueryClient({
+      defaultOptions: { queries: { staleTime: Infinity } },
+    });
+    client.setQueryData(["auth", "me"], {
+      id: studentId,
+      username: "test",
+      role: "USER",
+    });
+    client.setQueryData(["classroom", studentId, assignment + "/progress/me"], {
+      problems: [
+        { problemId: 8, usedAttempts: 0 },
+        { problemId: 7, usedAttempts, pending: 0 },
+      ],
+    });
+    const html = renderToStaticMarkup(
+      h(
+        QueryClientProvider,
+        { client },
+        h(
+          AuthProvider,
+          null,
+          h(
+            ThemeProvider,
+            null,
+            h(AssignmentWorkspace, {
+              assignment,
+              problemId: 7,
+              studentId,
+              open,
+              path: problem,
+              task: { maxAttempts: 2, languages: ["CPP", "PYTHON"] },
+            }),
+          ),
+        ),
+      ),
+    );
+    client.clear();
+    return html;
+  }
+  assert.match(workspace(1), /Còn 1\/2 lượt nộp/);
+  assert.match(workspace(1), /<button class="primary">Nộp bài/);
+  assert.match(
+    workspace(2),
+    /<button disabled="">Nộp bài|<button class="primary" disabled="">Nộp bài/,
+  );
+  assert.match(workspace(2), /<button>Chạy thử/);
+  assert.doesNotMatch(workspace(0, true, 2), /<button>Chạy thử/);
+  assert.match(workspace(1, false), /sao chép bản nháp/);
+  assert.doesNotMatch(workspace(1, false), /Chạy thử|Nộp bài/);
+  console.log("Classroom role, scheduling and workspace smoke tests passed");
 } finally {
   await vite.close();
 }

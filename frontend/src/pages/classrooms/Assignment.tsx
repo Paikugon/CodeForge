@@ -3,6 +3,11 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import ProblemStatement from "../../components/ProblemStatement";
 import CodeEditor, { type Language } from "../../components/CodeEditor";
+import { useMutation } from "@tanstack/react-query";
+import { apiRequest } from "../../api/http";
+import { useAuth } from "../../context/AuthContext";
+import RunResult from "../../components/RunResult";
+import type { RunCodeResponse } from "../../types/run";
 import type { ProblemDetail } from "../../types/problem";
 import {
   date,
@@ -340,7 +345,7 @@ export function Assignment({ room, id }: { room: Room; id: string }) {
   const home = root + "/" + room.id;
   const [tab, setTab] = useState("work");
   const [selected, select] = useState<number>();
-  const [codes, setCodes] = useState<Record<string, string>>({});
+  const { user } = useAuth();
   const a = useAction();
   const remove = useAction(() => navigate(home));
   if (!task) return <Loading error={q.error} />;
@@ -492,12 +497,17 @@ export function Assignment({ room, id }: { room: Room; id: string }) {
                 {selected &&
                   task.problems.some((p) => p.problemId === selected) && (
                     <Solve
-                      key={selected}
-                      codes={codes}
-                      setCodes={setCodes}
-                      path={path + "/problems/" + selected}
-                      langs={task.languages}
-                      submit={student && open && room.status === "ACTIVE"}
+                      key={JSON.stringify([
+                        user?.id,
+                        path,
+                        selected,
+                        task.languages,
+                      ])}
+                      assignment={path}
+                      problemId={selected}
+                      task={task}
+                      studentId={student ? user?.id : undefined}
+                      open={open && room.status === "ACTIVE"}
                       done={() => setTab("history")}
                     />
                   )}
@@ -518,63 +528,203 @@ export function Assignment({ room, id }: { room: Room; id: string }) {
   );
 }
 
-function Solve({
-  path,
-  langs,
-  submit,
-  done,
-  codes,
-  setCodes,
-}: {
-  codes: Record<string, string>;
-  setCodes: (next: Record<string, string>) => void;
-  path: string;
-  langs: string[];
-  submit: boolean;
+type SolveProps = {
+  assignment: string;
+  problemId: number;
+  task: Task;
+  studentId?: number;
+  open: boolean;
   done: () => void;
-}) {
+};
+
+function Solve(props: SolveProps) {
+  const path = props.assignment + "/problems/" + props.problemId;
   const q = useData<ProblemDetail>(path);
-  const t = useText(),
-    a = useAction(done);
-  const options = langs?.length ? langs : languages;
-  const [language, setLanguage] = useState<Language>(
-    options[0].toLowerCase() as Language,
-  );
-  const draftKey = path + "/" + language;
-  const sourceCode = codes[draftKey] || "";
   if (!q.data) return <Loading error={q.error} />;
   return (
-    <div className={submit ? "cr-solve" : ""}>
+    <div className={props.studentId ? "cr-solve" : ""}>
       <ProblemStatement problem={q.data} />
-      {submit && (
-        <div className="cr-box">
-          <select
-            aria-label={t("Ngôn ngữ", "Language")}
-            value={language}
-            onChange={(e) => setLanguage(e.target.value as Language)}
-          >
-            {options.map((l) => (
-              <option key={l} value={l.toLowerCase()}>
-                {l}
-              </option>
-            ))}
-          </select>
-          <CodeEditor
-            language={language}
-            value={sourceCode}
-            onChange={(s) => setCodes({ ...codes, [draftKey]: s })}
-          />
-          <button
-            className="primary"
-            disabled={!sourceCode.trim() || a.busy}
-            onClick={() =>
-              a.run(path + "/submissions", { sourceCode, language })
-            }
-          >
-            {t("Nộp bài", "Submit")}
-          </button>
-          {a.feedback}
-        </div>
+      {props.studentId && <AssignmentWorkspace {...props} path={path} />}
+    </div>
+  );
+}
+
+type ProgressData = {
+  problems: { problemId: number; usedAttempts: number; pending: number }[];
+};
+
+export function AssignmentWorkspace({
+  assignment,
+  problemId,
+  task,
+  studentId,
+  open,
+  done,
+  path,
+}: SolveProps & { path: string }) {
+  const t = useText();
+  const progress = useData<ProgressData>(assignment + "/progress/me", (data) =>
+    data.problems.some((p) => p.pending > 0),
+  );
+  const used = progress.data?.problems.find(
+    (p) => p.problemId === problemId,
+  )?.usedAttempts;
+  const remaining =
+    task.maxAttempts == null
+      ? Infinity
+      : used == null || progress.isError
+        ? undefined
+        : Math.max(0, task.maxAttempts - used);
+  const submit = useAction(done, () => void progress.refetch());
+  const options = (task.languages?.length ? task.languages : languages).map(
+    (l) => l.toLowerCase() as Language,
+  );
+  const prefix = "codeforge.draft/" + studentId + path + "/";
+  const [language, setLanguage] = useState<Language>(() => {
+    try {
+      return (
+        options.find((l) => l === localStorage.getItem(prefix + "language")) ??
+        options[0]
+      );
+    } catch {
+      return options[0];
+    }
+  });
+  const [drafts, setDrafts] = useState<Record<string, string>>(() => {
+    try {
+      return Object.fromEntries(
+        options.map((l) => [l, localStorage.getItem(prefix + l) ?? ""]),
+      );
+    } catch {
+      return {};
+    }
+  });
+  const [saveFailed, setSaveFailed] = useState(false);
+  const sourceCode = drafts[language] ?? "";
+  const [input, setInput] = useState("");
+  const run = useMutation({
+    mutationFn: () =>
+      apiRequest<RunCodeResponse>("/api" + path + "/run", {
+        method: "POST",
+        body: JSON.stringify({ sourceCode, language, input }),
+      }),
+  });
+  function edit(value: string) {
+    run.reset();
+    setDrafts((prev) => ({ ...prev, [language]: value }));
+    try {
+      localStorage.setItem(prefix + language, value);
+      localStorage.setItem(prefix + "language", language);
+      setSaveFailed(false);
+    } catch {
+      setSaveFailed(true);
+    }
+  }
+  const disabled = !open || !sourceCode.trim() || submit.busy || run.isPending;
+  return (
+    <div className="cr-box">
+      <div className="cr-line">
+        <select
+          aria-label={t("Ngôn ngữ", "Language")}
+          value={language}
+          onChange={(e) => {
+            run.reset();
+            setLanguage(e.target.value as Language);
+          }}
+        >
+          {options.map((l) => (
+            <option key={l} value={l}>
+              {l.toUpperCase()}
+            </option>
+          ))}
+        </select>
+        <small role="status">
+          {saveFailed
+            ? t(
+                "Không lưu được bản nháp. Hãy sao chép code trước khi rời đề.",
+                "Draft could not be saved. Copy your code before leaving.",
+              )
+            : t(
+                "Bản nháp tự lưu trên trình duyệt này",
+                "Draft autosaves in this browser",
+              )}
+        </small>
+      </div>
+      <CodeEditor
+        key={language}
+        language={language}
+        value={sourceCode}
+        onChange={edit}
+      />
+      {!open ? (
+        <p role="status">
+          {t(
+            "Đã đóng nộp bài. Bạn vẫn có thể sao chép bản nháp.",
+            "Submissions closed. You can still copy your draft.",
+          )}
+        </p>
+      ) : (
+        <>
+          <label>
+            {t("Dữ liệu vào", "Custom input")}
+            <textarea
+              rows={3}
+              value={input}
+              onChange={(e) => {
+                run.reset();
+                setInput(e.target.value);
+              }}
+            />
+          </label>
+          <div className="cr-line">
+            <button disabled={disabled} onClick={() => run.mutate()}>
+              {run.isPending
+                ? t("Đang chạy…", "Running…")
+                : t("Chạy thử", "Run Code")}
+            </button>
+            <button
+              className="primary"
+              disabled={
+                disabled ||
+                !remaining ||
+                (remaining !== Infinity && progress.isFetching)
+              }
+              onClick={() =>
+                submit.run(path + "/submissions", { sourceCode, language })
+              }
+            >
+              {t("Nộp bài", "Submit")}
+            </button>
+          </div>
+          <small role="status">
+            {remaining === Infinity ? (
+              t("Không giới hạn lượt nộp", "Unlimited submissions")
+            ) : remaining === undefined ? (
+              progress.isError || progress.data ? (
+                <button onClick={() => void progress.refetch()}>
+                  {t(
+                    "Không tải được số lượt. Thử lại",
+                    "Could not load attempts. Retry",
+                  )}
+                </button>
+              ) : (
+                t("Đang tải số lượt…", "Loading attempts…")
+              )
+            ) : remaining === 0 ? (
+              t("Đã hết lượt nộp", "No submissions left")
+            ) : (
+              t(
+                `Còn ${remaining}/${task.maxAttempts} lượt nộp`,
+                `${remaining}/${task.maxAttempts} submissions left`,
+              )
+            )}
+            {" · "}
+            {t("Chạy thử không trừ lượt", "Runs do not count as submissions")}
+          </small>
+          {run.error && <p role="alert">{run.error.message}</p>}
+          {run.data && <RunResult result={run.data} />}
+          {submit.feedback}
+        </>
       )}
     </div>
   );

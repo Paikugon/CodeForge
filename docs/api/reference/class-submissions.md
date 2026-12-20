@@ -24,11 +24,26 @@ Thống kê công khai gồm tổng lượt nộp, tỷ lệ chấp nhận của
 
 | Thao tác | HTTP và đường dẫn | Quyền | Query | Thành công |
 |---|---|---|---|---|
+| Chạy thử | `POST /api/assignments/{assignmentId}/problems/{problemId}/run` | STUDENT được giao | — | 200 `RunCodeResponse` |
 | Nộp lời giải trong bài tập | `POST /api/assignments/{assignmentId}/problems/{problemId}/submissions` | STUDENT được giao | — | 201 `SubmissionResponse` |
 | Lịch sử theo lớp | `GET /api/classrooms/{classroomId}/submissions` | Thành viên lớp | `assignmentId`, `userId`, `problemId`, `page`, `size` | 200 `Page<ClassSubmissionSummary>` |
 | Chi tiết lượt nộp trong lớp | `GET /api/classrooms/{classroomId}/submissions/{id}` | Thành viên lớp | — | 200 `SubmissionResponse` |
 
 ## Ví dụ request
+
+### Chạy thử
+
+`POST /api/assignments/{assignmentId}/problems/{problemId}/run`
+
+Lớp phải đang hoạt động và bài tập ở trạng thái `OPEN` hoặc `LATE`. Học viên dùng ngôn ngữ được giao để chạy với dữ liệu tự nhập. Chạy thử không tạo lượt nộp và vẫn dùng được khi hết lượt.
+
+```json
+{
+  "language": "python",
+  "sourceCode": "print(sum(map(int, input().split())))",
+  "input": "2 3"
+}
+```
 
 ### Nộp lời giải trong bài tập
 

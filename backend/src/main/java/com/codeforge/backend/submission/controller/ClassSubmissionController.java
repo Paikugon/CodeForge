@@ -1,5 +1,7 @@
 package com.codeforge.backend.submission.controller;
 
+import com.codeforge.backend.problem.dto.RunCodeRequest;
+import com.codeforge.backend.problem.dto.RunCodeResponse;
 import com.codeforge.backend.common.pagination.PaginationValidator;
 import com.codeforge.backend.submission.dto.ClassSubmissionRequest;
 import com.codeforge.backend.submission.dto.ClassSubmissionSummary;
@@ -20,6 +22,12 @@ public class ClassSubmissionController {
 
     ClassSubmissionController(ClassSubmissionService service) {
         this.service = service;
+    }
+
+    @PostMapping("/assignments/{assignmentId}/problems/{problemId}/run")
+    public RunCodeResponse run(@PathVariable long assignmentId, @PathVariable long problemId,
+            @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody RunCodeRequest input) {
+        return service.run(assignmentId, problemId, Long.parseLong(jwt.getSubject()), input);
     }
 
     @PostMapping("/assignments/{assignmentId}/problems/{problemId}/submissions")
