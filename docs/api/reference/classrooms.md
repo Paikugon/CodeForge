@@ -6,6 +6,8 @@ Chỉ cần `name` (tối đa 120 ký tự) khi tạo. Mặc định là PRIVATE
 
 TEACHER được sửa tên, mô tả và `coverUrl`. OWNER có thể đổi chính sách. Khi OWNER gửi PUT, bỏ `capacity` sẽ gỡ giới hạn. Sức chứa tính cả đội ngũ giảng dạy. Xem [quy trình lớp học](../../classroom.md).
 
+Chi tiết lớp trả thêm `myRole` và `joinPending` theo tài khoản hiện tại. Khi `joinPending` là `true`, học viên đang chờ duyệt và không cần gửi lại yêu cầu.
+
 ## Endpoint
 
 | Thao tác | HTTP và đường dẫn | Quyền | Query | Thành công |

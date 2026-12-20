@@ -4,4 +4,4 @@ import com.codeforge.backend.classroom.enums.ClassroomRole;
 import com.codeforge.backend.classroom.model.Classroom;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
 
-public record ClassroomDetail(@JsonUnwrapped Classroom classroom, ClassroomRole myRole) {}
+public record ClassroomDetail(@JsonUnwrapped Classroom classroom, ClassroomRole myRole, boolean joinPending) {}

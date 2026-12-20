@@ -95,7 +95,8 @@ public class ClassroomService {
         var role = access.role(id, user);
         if (role == null && (room.getStatus() != ACTIVE
                 || (room.getVisibility() == ClassroomVisibility.PRIVATE && !invited(id, user)))) throw missing();
-        return new ClassroomDetail(room, role);
+        return new ClassroomDetail(room, role, role == null && user > 0
+                && requests.existsByClassroomIdAndUserId(id, user));
     }
 
     public Classroom update(long id, long user, ClassroomRequest s) {

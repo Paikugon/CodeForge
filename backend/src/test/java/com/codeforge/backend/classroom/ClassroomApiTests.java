@@ -94,6 +94,8 @@ class ClassroomApiTests {
         String other = create("OPEN", 2);
         call(200, "GET", path, null, null);
         call(200, "POST", path+"/join", null, student);
+        assertTrue(call(200, "GET", path, null, student).get("joinPending").asBoolean());
+        assertFalse(call(200, "GET", path, null, manager).get("joinPending").asBoolean());
         call(409, "POST", path+"/join", null, student);
         String requests = "/join-requests";
         long key = call(200, "GET", path+requests, null, owner).get("content").get(0).get("id").asLong();
@@ -101,6 +103,7 @@ class ClassroomApiTests {
         call(404, "POST", other+approve, null, owner);
         call(403, "POST", path+approve, null, manager);
         call(204, "POST", path+approve, null, owner);
+        assertFalse(call(200, "GET", path, null, student).get("joinPending").asBoolean());
         String member = path+"/members/"+studentId;
         call(204, "POST", member+"/ban", null, owner);
         call(403, "GET", path+"/members", null, student);
