@@ -6,6 +6,8 @@
 
 OPEN trả ACTIVE, APPROVAL_REQUIRED trả PENDING. PRIVATE hoặc INVITE_ONLY cần mã mời. Người mới vào lớp có vai trò STUDENT. Chỉ OWNER được đổi vai trò sang STUDENT, ASSISTANT hoặc TEACHER. Chuyển OWNER qua API riêng. TEACHER chỉ xử lý học viên khi loại, cấm hoặc gỡ cấm. Gỡ cấm chuyển về REMOVED, người dùng cần tham gia lại.
 
+Khi xem trước hoặc dùng mã, HTTP 403 kèm `CODE_CLASSROOM_INVITE_EXPIRED`, `CODE_CLASSROOM_INVITE_REVOKED` hoặc `CODE_CLASSROOM_INVITE_EXHAUSTED` cho biết mã hết hạn, bị thu hồi hoặc hết lượt. Tài khoản không đúng người nhận chỉ nhận lỗi từ chối truy cập chung.
+
 ## Endpoint
 
 | Thao tác | HTTP và đường dẫn | Quyền | Query | Thành công |

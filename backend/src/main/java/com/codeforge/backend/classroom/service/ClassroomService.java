@@ -28,6 +28,8 @@ import com.codeforge.backend.user.repository.UserRepository;
 import java.time.OffsetDateTime;
 import java.util.Objects;
 import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -176,7 +178,8 @@ public class ClassroomService {
     }
 
     private boolean invited(long id, long user) {
-        return invites.findByClassroomIdAndTargetUserIdAndRevokedFalse(id, user).stream().anyMatch(i -> i.valid(user));
+        return invites.findByClassroomIdAndTargetUserIdAndRevokedFalse(id, user).stream()
+                .anyMatch(i -> i.availability(user) == ClassroomInvite.Availability.VALID);
     }
 
     public ClassroomInvite invite(long id, long user, ClassroomInviteRequest input) {
@@ -235,9 +238,17 @@ public class ClassroomService {
         return new AdmissionResponse(id, "ACTIVE");
     }
 
+    private void requireUsable(ClassroomInvite invite, long user) {
+        var state = invite.availability(user);
+        if (state == ClassroomInvite.Availability.WRONG_RECIPIENT) throw denied();
+        if (state != ClassroomInvite.Availability.VALID) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "CODE_CLASSROOM_INVITE_" + state.name());
+        }
+    }
+
     public Classroom preview(String code, long user) {
         ClassroomInvite invite = byCode(code);
-        if (!invite.valid(user)) throw denied();
+        requireUsable(invite, user);
         Classroom room = access.room(invite.getClassroomId(), false);
         if (room.getStatus() != ACTIVE) throw missing();
         checkApplicant(room.getId(), user);
@@ -249,7 +260,7 @@ public class ClassroomService {
         long id = invites.findRoomIdByCode(code).orElseThrow(ClassroomAccessService::missing);
         Classroom c = access.active(id);
         ClassroomInvite invite = byCode(code);
-        if (!invite.valid(user)) throw denied();
+        requireUsable(invite, user);
         AdmissionResponse result = admit(c, user, user, "JOIN_BY_CODE");
         invite.consume();
         return result;
