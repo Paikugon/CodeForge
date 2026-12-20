@@ -1,5 +1,6 @@
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
+import { classroomResources } from "./locales/classroom";
 import { appResources } from "./locales/app";
 import { authResources } from "./locales/auth";
 import { problemDetailResources } from "./locales/problemDetail";
@@ -17,6 +18,7 @@ const initialLanguage = savedLanguage === "en" ? "en" : "vi";
 i18n.use(initReactI18next).init({
   resources: {
     vi: {
+      classroom: classroomResources.vi,
       admin: adminResources.vi,
       adminUsers: adminUsersResources.vi,
       account: accountResources.vi,
@@ -31,6 +33,7 @@ i18n.use(initReactI18next).init({
       },
     },
     en: {
+      classroom: classroomResources.en,
       admin: adminResources.en,
       adminUsers: adminUsersResources.en,
       account: accountResources.en,
