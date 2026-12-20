@@ -82,7 +82,14 @@ public class Assignment {
 
     public void publish(OffsetDateTime now) { publishedAt = now; }
     public void close() { closed = true; }
-    public void reopen() { closed = false; }
+    public void reopen(OffsetDateTime deadline) {
+        if (deadline != null) {
+            // Extend only the expired submission window. Preserve the original late threshold.
+            if (closesAt != null) closesAt = deadline;
+            if (!allowLate && dueAt != null) dueAt = deadline;
+        }
+        closed = false;
+    }
     public void archive() { closed = true; archived = true; }
 
     public Long getId() { return id; }

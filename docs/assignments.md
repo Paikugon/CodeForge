@@ -41,7 +41,7 @@ Gửi `POST /api/classrooms/{classroomId}/assignments` với nội dung như ví
 | `POST /api/assignments/{id}/publish` | Kiểm tra lại người nhận và các đề rồi công bố. |
 | `GET /api/assignments/{id}/problems/{problemId}` | Xem đề và testcase mẫu qua bài tập. Không cấp quyền xem đề riêng trên API kho đề. |
 | `POST /api/assignments/{id}/close` | Đóng thủ công bài đang mở hoặc đang nhận bài muộn. |
-| `POST /api/assignments/{id}/reopen` | Gỡ đóng thủ công nếu lịch còn cho phép. Nếu đã quá hạn, cập nhật lịch bằng PUT trước. |
+| `POST /api/assignments/{id}/reopen` | Gỡ đóng thủ công khi lịch còn hiệu lực. Nếu đã hết hạn, gửi `deadline` mới trong tương lai. |
 | `POST /api/assignments/{id}/archive` | Lưu trữ bài đã đóng. Không cho chỉnh sửa hoặc mở lại. |
 | `DELETE /api/assignments/{id}` | Xóa bài tập và các liên kết, giữ nguyên đề gốc. |
 
@@ -51,7 +51,7 @@ Khi công bố, bài mở ngay nếu bỏ qua `opensAt`. Trước giờ mở, h�
 
 Học viên nộp qua `POST /api/assignments/{assignmentId}/problems/{problemId}/submissions` với `{"language":"cpp","sourceCode":"int main(){}"}`. API lấy lớp và đề từ liên kết bài tập, kiểm tra quyền học viên, giờ mở, ngôn ngữ và số lượt nộp. `late` ghi nhận tình trạng muộn lúc gửi. `attemptNumber` là số thứ tự lần gửi. Lần gặp lỗi hệ thống vẫn có số thứ tự nhưng không tiêu hao hạn mức.
 
-Khi đã có bài nộp, không thể xóa bài tập, thay đề, thứ tự, điểm, người nhận, giờ mở, ngôn ngữ, số lượt, chính sách nộp muộn (`allowLate`) hoặc thời điểm đóng (`closesAt`). Giáo viên vẫn có thể cập nhật tiêu đề, hướng dẫn và hạn nộp (`dueAt`) trong phạm vi lịch hợp lệ. Nếu bài đã đóng, gia hạn bằng PUT vẫn giữ trạng thái `CLOSED`. Giáo viên cần gọi `POST /api/assignments/{id}/reopen` để nhận bài trở lại.
+Khi đã có bài nộp, không thể xóa bài tập hoặc dùng PUT để thay đề, thứ tự, điểm, người nhận, giờ mở, ngôn ngữ, số lượt, chính sách nộp muộn (`allowLate`) hoặc thời điểm đóng (`closesAt`). Giáo viên vẫn có thể cập nhật tiêu đề, hướng dẫn và hạn nộp (`dueAt`) trong phạm vi lịch hợp lệ. Nếu bài đã đóng, gia hạn bằng PUT vẫn giữ trạng thái `CLOSED`. Giáo viên cần gọi `POST /api/assignments/{id}/reopen` để nhận bài trở lại. Chỉ thao tác mở lại sau khi hết hạn mới được gia hạn `closesAt` đã khóa. Với bài cho nộp muộn, giữ nguyên `dueAt` để lượt nộp mới được tính là muộn.
 
 - `GET /api/classrooms/{classroomId}/submissions` hỗ trợ `assignmentId`, `problemId`, `userId`, `page` và `size`. Học viên chỉ thấy bài của mình. Chủ lớp, giáo viên và trợ giảng xem được cả lớp.
 - `GET /api/classrooms/{classroomId}/submissions/{id}` trả chi tiết theo quyền trong lớp.

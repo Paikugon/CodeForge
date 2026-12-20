@@ -362,6 +362,32 @@ class AssignmentApiTests {
     }
 
     @Test
+    void reopenExpiredWindowKeepsLatePolicyAndAttempts() throws Exception {
+        for (boolean late : List.of(false, true)) {
+            var input = payload();
+            input.put("allowLate", late);
+            input.put("dueAt", Instant.now().plusSeconds(120).toString());
+            input.put("maxAttempts", 1);
+            if (late) input.put("closesAt", Instant.now().plusSeconds(240).toString());
+            var path = create(input);
+            call(204, "POST", path + "/publish", null, owner);
+            var submit = path + "/problems/" + publicId + "/submissions";
+            call(201, "POST", submit, CODE, learner);
+            jdbc.update("update assignments set due_at=?, closes_at=? where id=?",
+                    java.time.OffsetDateTime.now().minusSeconds(120), late ? java.time.OffsetDateTime.now().minusSeconds(60) : null,
+                    Long.parseLong(path.substring(path.lastIndexOf('/') + 1)));
+            var reopen = path + "/reopen";
+            call(409, "POST", reopen, null, owner);
+            call(400, "POST", reopen, Map.of("deadline", Instant.now().minusSeconds(10).toString()), owner);
+            var extension = Map.of("deadline", Instant.now().plusSeconds(3600).toString());
+            call(403, "POST", reopen, extension, learner);
+            call(204, "POST", reopen, extension, owner);
+            assertEquals(late ? "LATE" : "OPEN", call(200, "GET", path, null, learner).get("status").asString());
+            call(409, "POST", submit, CODE, learner);
+        }
+    }
+
+    @Test
     void extendingDeadlineAfterSubmissionsRequiresExplicitReopen() throws Exception {
         var input = payload();
         var path = create(input);

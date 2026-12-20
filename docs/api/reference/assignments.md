@@ -11,6 +11,16 @@ Tạo nháp với `title`. Lấy `id` từ phản hồi làm ID bài tập. Khi 
 
 Sau khi công bố, dùng [API nộp trong lớp](class-submissions.md) rồi [xem điểm](grades.md).
 
+### Mở lại bài tập
+
+Gọi `POST /api/assignments/{id}/reopen` không kèm body nếu giáo viên đóng bài thủ công và lịch vẫn còn hiệu lực. Nếu đã hết hạn, gửi thời điểm mới trong tương lai.
+
+```json
+{"deadline": "2030-01-15T20:00:00+07:00"}
+```
+
+Với bài cho nộp muộn, chỉ gia hạn `closesAt` và bài chuyển sang `LATE`. Với bài không cho nộp muộn, gia hạn các mốc kết thúc đã đặt và bài chuyển sang `OPEN`. Số lượt đã dùng không thay đổi.
+
 ## Endpoint
 
 | Thao tác | HTTP và đường dẫn | Quyền | Query | Thành công |
