@@ -10,7 +10,6 @@ import com.codeforge.backend.testcase.model.TestCase;
 import com.codeforge.backend.testcase.repository.TestCaseRepository;
 import com.codeforge.backend.user.repository.UserRepository;
 import com.codeforge.backend.submission.repository.SubmissionRepository;
-import com.codeforge.backend.submission.service.SubmissionJudgeService;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import java.net.URI;
 import java.net.http.*;
@@ -39,13 +38,13 @@ import static org.junit.jupiter.api.Assertions.*;
 @Sql(statements = {"drop table assignment_languages", "drop table assignment_recipients",
         "drop table assignment_problems", "drop table assignments"}, executionPhase = Sql.ExecutionPhase.BEFORE_TEST_CLASS)
 @Sql(scripts = "/db/migration/V29__create_assignments.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_CLASS)
-@Sql(statements = {"alter table submissions drop column assignment_problem_id",
+@Sql(statements = {"alter table submissions drop column submission_context",
+        "alter table submissions drop column assignment_problem_id",
         "alter table submissions drop column late", "alter table submissions drop column attempt_number"},
         executionPhase = Sql.ExecutionPhase.BEFORE_TEST_CLASS)
-@Sql(scripts = "/db/migration/V30__assignment_submissions.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_CLASS)
+@Sql(scripts = {"/db/migration/V30__assignment_submissions.sql", "/db/migration/V31__submission_context.sql"}, executionPhase = Sql.ExecutionPhase.BEFORE_TEST_CLASS)
 class AssignmentApiTests {
     @MockitoBean private JudgeService runner;
-    @MockitoBean private SubmissionJudgeService judge;
     @Autowired private SubmissionRepository submissions;
     @LocalServerPort private int port;
     @Autowired private JdbcTemplate jdbc;
@@ -261,7 +260,11 @@ class AssignmentApiTests {
         String history = classroom + "/submissions";
         var result = call(201, "POST", path + "/problems/" + publicId + "/submissions", CODE, learner);
         long id = result.get("id").asLong();
-        org.mockito.Mockito.verify(judge).judge(id);
+        assertEquals("ASSIGNMENT", jdbc.queryForObject(
+                "select submission_context from submissions where id=?", String.class, id));
+        assertThrows(org.springframework.dao.DataIntegrityViolationException.class, () ->
+                jdbc.update("update submissions set submission_context='PRACTICE' where id=?", id));
+        assertEquals("PENDING", result.get("status").asString());
         jdbc.update("update submissions set status='COMPLETED', verdict='AC' where id=?", id);
         call(200, "GET", "/submissions/" + id, null, learner);
         call(404, "GET", "/submissions/" + id, null, other);

@@ -7,7 +7,6 @@ import com.codeforge.backend.submission.dto.SubmissionRequest;
 import com.codeforge.backend.submission.dto.SubmissionListResponse;
 import com.codeforge.backend.submission.dto.SubmissionResponse;
 import com.codeforge.backend.submission.dto.FailedTestCaseResponse;
-import com.codeforge.backend.submission.enums.SubmissionStatus;
 import com.codeforge.backend.submission.enums.SubmissionVerdict;
 import com.codeforge.backend.submission.model.Submission;
 import com.codeforge.backend.submission.repository.SubmissionRepository;
@@ -19,8 +18,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
-import org.springframework.core.task.TaskRejectedException;
 
+import static com.codeforge.backend.submission.service.SubmissionVisibilityPolicy.Viewer;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 
 import static com.codeforge.backend.common.error.ErrorCode.*;
@@ -30,18 +29,15 @@ public class SubmissionService {
 
     private final SubmissionRepository submissionRepository;
     private final ProblemRepository problemRepository;
-    private final SubmissionJudgeService submissionJudgeService;
     private final UserRepository userRepository;
 
     public SubmissionService(
             SubmissionRepository submissionRepository,
             ProblemRepository problemRepository,
-            SubmissionJudgeService submissionJudgeService,
             UserRepository userRepository) {
 
         this.submissionRepository = submissionRepository;
         this.problemRepository = problemRepository;
-        this.submissionJudgeService = submissionJudgeService;
         this.userRepository = userRepository;
     }
 
@@ -54,7 +50,7 @@ public class SubmissionService {
 
         requireReady(problem, request.language());
         Submission submission = new Submission(request.problemId(), userId, request.language(), request.sourceCode());
-        return dispatch(submissionRepository.saveAndFlush(submission));
+        return toResponse(submissionRepository.saveAndFlush(submission), Viewer.OWNER);
     }
 
     static void requireReady(Problem problem, String language) {
@@ -75,26 +71,13 @@ public class SubmissionService {
 
     }
 
-    SubmissionResponse dispatch(Submission saved) {
-        try {
-            submissionJudgeService.judge(saved.getId());
-        } catch (TaskRejectedException exception) {
-            saved.setStatus(SubmissionStatus.FAILED);
-            saved.setErrorMessage(JUDGE_QUEUE_FULL);
-
-            saved = submissionRepository.saveAndFlush(saved);
-        }
-
-        return toResponse(saved);
-    }
-
     @Transactional(readOnly = true)
     public SubmissionResponse getById(Long id, long userId) {
         Submission submission = submissionRepository.findVisibleById(id, userId)
                 .orElseThrow(() -> new ResponseStatusException(
                         NOT_FOUND, SUBMISSION_NOT_FOUND));
         boolean isOwner = Long.valueOf(userId).equals(submission.getUserId());
-        return toResponse(submission, isOwner);
+        return toResponse(submission, isOwner ? Viewer.OWNER : Viewer.PUBLIC);
     }
 
     @Transactional(readOnly = true)
@@ -104,13 +87,8 @@ public class SubmissionService {
         return submissionRepository.findSummaries(false, null, problemId, null, pageable);
     }
 
-    SubmissionResponse toResponse(Submission submission) {
-        return toResponse(submission, true);
-    }
-
-    private SubmissionResponse toResponse(
-            Submission submission,
-            boolean includePrivateInfo) {
+    SubmissionResponse toResponse(Submission submission, Viewer viewer) {
+        var visibility = SubmissionVisibilityPolicy.forViewer(submission, viewer);
         String username = userRepository.findById(submission.getUserId())
                 .map(user -> user.getUsername())
                 .orElseThrow(() -> new IllegalStateException(
@@ -122,7 +100,7 @@ public class SubmissionService {
                 username,
                 submission.getProblemId(),
                 submission.getLanguage(),
-                includePrivateInfo ? submission.getSourceCode() : null,
+                visibility.source() ? submission.getSourceCode() : null,
                 submission.getStatus(),
                 submission.getVerdict(),
                 submission.getExecutionTimeMs(),
@@ -130,9 +108,9 @@ public class SubmissionService {
                 submission.getPassedTestCases(),
                 submission.getTotalTestCases(),
                 submission.getCompileOutput(),
-                includePrivateInfo ? submission.getErrorMessage() : null,
-                includePrivateInfo ? submission.getFailedOutput() : null,
-                includePrivateInfo ? toFailedTestCaseResponse(submission) : null,
+                visibility.judgeError() ? submission.getErrorMessage() : null,
+                visibility.failedTest() ? submission.getFailedOutput() : null,
+                visibility.failedTest() ? toFailedTestCaseResponse(submission) : null,
                 submission.getCreatedAt(),
                 submission.getUpdatedAt(),
                 submission.getAssignmentProblemId(), submission.getLate(), submission.getAttemptNumber());

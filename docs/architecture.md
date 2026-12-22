@@ -8,14 +8,13 @@ CodeForge is an online judge for programming practice. Its React frontend calls 
 flowchart TD
     Browser["React + TypeScript frontend"]
     API["Spring Boot API"]
-    Executor["Judge executor in the backend"]
+    Executor["Backend judge workers"]
     DB[("PostgreSQL")]
     Files[("Test case snapshots on the host")]
     Judge["QingDaoU Judge Server"]
 
     Browser -->|"/api over HTTP"| API
     API -->|"Read and write application data"| DB
-    API -->|"Queue submissions"| Executor
     Executor -->|"Read and update submissions"| DB
     API -->|"Write test case snapshots"| Files
     API -->|"Run code with inline input"| Judge
@@ -26,7 +25,7 @@ flowchart TD
 | Directory | Responsibility |
 | --- | --- |
 | `frontend/` | React and TypeScript UI. React Router handles navigation, TanStack Query manages API data, and i18next provides Vietnamese and English text. Vite proxies `/api` during local development. |
-| `backend/` | REST controllers, Spring Security, domain services, JPA repositories, the Judge Server HTTP client, and the in-process judging executor. Backend packages follow features such as `problem`, `testcase`, `submission`, and `user`. |
+| `backend/` | REST controllers, Spring Security, domain services, JPA repositories, the Judge Server HTTP client, and workers that claim submissions from PostgreSQL. Backend packages follow features such as `problem`, `testcase`, `submission`, and `user`. |
 | `infra/` | PostgreSQL Compose configuration for local development. |
 | `worker/` | Reserved for a separate worker. Submission judging currently runs inside the Spring Boot process. |
 | `docs/` | Architecture, Judge Server setup, and problem review documentation. |
@@ -64,21 +63,33 @@ sequenceDiagram
     participant UI as Frontend
     participant API as Submission API
     participant DB as PostgreSQL
-    participant Job as Backend judge executor
+    participant Job as Backend judge worker
     participant Judge as Judge Server
 
     UI->>API: POST /api/submissions
     API->>DB: Save submission as PENDING
-    API->>Job: Enqueue submission ID
     API-->>UI: Return submission record
-    Job->>DB: Select active snapshot and save JUDGING
+    Job->>DB: Lock next due row, select active snapshot and commit JUDGING
     Job->>Judge: POST /judge with snapshot ID and execution limits
     Judge-->>Job: Return execution result
     Job->>DB: Save verdict or failure
     UI->>API: Poll GET /api/submissions/{id} until terminal state
 ```
 
-The API requires an active snapshot when accepting a submission. When the queued job starts, it locks the problem row, selects the then-active snapshot, and records the directory ID with the `JUDGING` transition. This keeps an in-flight run tied to its selected files even if a newer snapshot becomes active. The executor has two core threads, a maximum of four threads, and room for 50 queued tasks. If the executor rejects a task, the API saves the submission as `FAILED`.
+The API requires an active snapshot when accepting a submission. When the queued job starts, it locks the problem row, selects the then-active snapshot, and records the directory ID with the `JUDGING` transition. This keeps an in-flight run tied to its selected files even if a newer snapshot becomes active. Each worker polls PostgreSQL after finishing its previous request. It claims one due row using `FOR UPDATE SKIP LOCKED` and releases the locks before calling Judge Server. Run Code remains synchronous.
+
+### Queue configuration
+
+| Environment variable | Default | Effect |
+|---|---:|---|
+| `JUDGE_WORKERS` | 1 | Concurrent submission requests per backend instance |
+| `JUDGE_POLL_INTERVAL_MS` | 500 | Delay between polls for each worker |
+| `JUDGE_MAX_ATTEMPTS` | 3 | Total attempts including interrupted attempts |
+| `JUDGE_RETRY_DELAY_MS` | 5000 | First retry delay, subsequent delays use three times this value |
+| `JUDGE_LEASE_SECONDS` | 360 | Must exceed the sum of connect and read timeouts |
+| `JUDGE_RECOVERY_INTERVAL_MS` | 10000 | Interval between expired lease checks |
+
+Transport failures and HTTP 5xx responses trigger retries on the same submission. Verdicts are final. Other request failures and exhausted attempts become `FAILED`. Each attempt selects the active snapshot again. Stop all legacy backend instances before applying V32 because the migration requeues legacy `JUDGING` rows.
 
 For a one-off run, `POST /api/problems/{id}/run` sends user input inline and returns the Judge Server result within the request. This flow creates no submission record. Both execution paths support C++, Java, and Python. The backend authenticates to the Judge Server with the SHA-256 digest of the shared token in `X-Judge-Server-Token`.
 
@@ -102,4 +113,4 @@ The API is grouped under `/api` by feature, including auth, problems, nested tes
 | Backend | Spring Boot serves port `8081`. The bundled PostgreSQL container publishes port `5433` on loopback. [Backend README](../backend/README.en.md) |
 | Judge Server | The judge publishes host port `8080` on loopback and reads `data/codeforge/test_case` through its read-only `/test_case` mount. The backend writes to the same host directory using `JUDGE_STORAGE_PATH`. [Judge Server setup](judge-server.en.md) |
 
-The submission executor's queue lives in backend memory. A backend restart can interrupt pending or running jobs. PostgreSQL and the snapshot directory also have separate persistence boundaries. Sync status and the active snapshot ID determine which version of test cases the judge can use. Both compilation and evaluation depend on the availability of the external Judge Server.
+Pending jobs survive backend restarts. Workers requeue expired leases while attempts remain. The Judge Server may execute a request twice after a timeout or crash. Only the current attempt token can commit a result. PostgreSQL and the snapshot directory also have separate persistence boundaries. Sync status and the active snapshot ID determine which version of test cases the judge can use. Both compilation and evaluation depend on the availability of the external Judge Server.

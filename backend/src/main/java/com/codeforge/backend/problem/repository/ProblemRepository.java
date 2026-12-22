@@ -81,7 +81,7 @@ public interface ProblemRepository extends JpaRepository<Problem, Long> {
             left join p.createdBy creator
             join com.codeforge.backend.submission.model.Submission s
                 on s.problemId = p.id
-            where p.classroomId is null and s.userId = :userId
+            where p.classroomId is null and s.context in (PRACTICE, ASSIGNMENT) and s.userId = :userId
               and s.verdict = com.codeforge.backend.submission.enums.SubmissionVerdict.AC
               and (:status is null or p.status = :status)
               and (:difficulty is null or p.difficulty = :difficulty)
@@ -93,7 +93,7 @@ public interface ProblemRepository extends JpaRepository<Problem, Long> {
             from Problem p
             join com.codeforge.backend.submission.model.Submission s
                 on s.problemId = p.id
-            where p.classroomId is null and s.userId = :userId
+            where p.classroomId is null and s.context in (PRACTICE, ASSIGNMENT) and s.userId = :userId
               and s.verdict = com.codeforge.backend.submission.enums.SubmissionVerdict.AC
               and (:status is null or p.status = :status)
               and (:difficulty is null or p.difficulty = :difficulty)
@@ -119,14 +119,14 @@ public interface ProblemRepository extends JpaRepository<Problem, Long> {
                 select 1
                 from Submission s
                 where s.problemId = p.id
-                  and s.userId = :userId
+                  and s.context in (PRACTICE, ASSIGNMENT) and s.userId = :userId
                   and s.verdict is not null
             )
             and not exists (
                 select 1
                 from Submission s
                 where s.problemId = p.id
-                  and s.userId = :userId
+                  and s.context in (PRACTICE, ASSIGNMENT) and s.userId = :userId
                   and s.verdict = com.codeforge.backend.submission.enums.SubmissionVerdict.AC
             )
             and (:status is null or p.status = :status)
@@ -141,14 +141,14 @@ public interface ProblemRepository extends JpaRepository<Problem, Long> {
                 select 1
                 from Submission s
                 where s.problemId = p.id
-                  and s.userId = :userId
+                  and s.context in (PRACTICE, ASSIGNMENT) and s.userId = :userId
                   and s.verdict is not null
             )
             and not exists (
                 select 1
                 from Submission s
                 where s.problemId = p.id
-                  and s.userId = :userId
+                  and s.context in (PRACTICE, ASSIGNMENT) and s.userId = :userId
                   and s.verdict = com.codeforge.backend.submission.enums.SubmissionVerdict.AC
             )
             and (:status is null or p.status = :status)

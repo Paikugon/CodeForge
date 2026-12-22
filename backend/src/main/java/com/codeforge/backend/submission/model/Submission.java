@@ -1,5 +1,6 @@
 package com.codeforge.backend.submission.model;
 
+import com.codeforge.backend.submission.enums.SubmissionContext;
 import com.codeforge.backend.submission.enums.SubmissionStatus;
 import com.codeforge.backend.submission.enums.SubmissionVerdict;
 import jakarta.persistence.Column;
@@ -11,6 +12,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.OffsetDateTime;
+import java.util.UUID;
 
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
@@ -26,6 +28,12 @@ public class Submission {
     @Column(name = "problem_id", nullable = false)
     private Long problemId;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "submission_context", nullable = false, updatable = false, length = 20)
+    private SubmissionContext context = SubmissionContext.PRACTICE;
+
+    public SubmissionContext getContext() { return context; }
+
     @Column(name = "assignment_problem_id", updatable = false)
     private Long assignmentProblemId;
     @Column(updatable = false)
@@ -34,6 +42,7 @@ public class Submission {
     private Integer attemptNumber;
 
     public void assign(long linkId, boolean late, int attemptNumber) {
+        this.context = SubmissionContext.ASSIGNMENT;
         this.assignmentProblemId = linkId;
         this.late = late;
         this.attemptNumber = attemptNumber;
@@ -90,6 +99,33 @@ public class Submission {
 
     @Column(name = "failed_output", columnDefinition = "TEXT")
     private String failedOutput;
+
+    private int judgeAttempts;
+    @Column(insertable = false, columnDefinition = "timestamp with time zone default current_timestamp")
+    private OffsetDateTime nextJudgeAt;
+    private OffsetDateTime judgeStartedAt;
+    private OffsetDateTime judgeLeaseUntil;
+    private UUID judgeToken;
+
+    public int getJudgeAttempts() { return judgeAttempts; }
+
+    public UUID startJudging(String directory, OffsetDateTime now, long leaseSeconds) {
+        status = SubmissionStatus.JUDGING;
+        testCaseDirectoryId = directory;
+        judgeStartedAt = now;
+        judgeLeaseUntil = now.plusSeconds(leaseSeconds);
+        judgeAttempts++;
+        judgeToken = UUID.randomUUID();
+        return judgeToken;
+    }
+
+    public void finishJudging(SubmissionStatus outcome, String error, OffsetDateTime retryAt) {
+        status = outcome;
+        errorMessage = error;
+        judgeToken = null;
+        judgeLeaseUntil = null;
+        if (retryAt != null) nextJudgeAt = retryAt;
+    }
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)

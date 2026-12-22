@@ -1,19 +1,17 @@
 package com.codeforge.backend.submission.repository;
 
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Modifying;
 
-import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import com.codeforge.backend.submission.dto.ClassSubmissionSummary;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-import org.springframework.transaction.annotation.Transactional;
 
 import com.codeforge.backend.submission.dto.SubmissionListResponse;
 import com.codeforge.backend.submission.dto.ProblemSubmissionStats;
@@ -25,13 +23,18 @@ public interface SubmissionRepository
         extends JpaRepository<Submission, Long> {
 
     // Assignments using a catalog problem count in stats, but only direct practice appears in public feeds.
-    String STATS_SCOPE = """
+    String CATALOG_SCOPE = """
             from Submission s join Problem p on p.id = s.problemId
             where p.classroomId is null and p.status = PUBLISHED and p.revisionOf is null
             """;
 
 
-    @Query("select s " + STATS_SCOPE + " and s.id = :id and (s.assignmentProblemId is null or s.userId = :viewer)")
+    String STATS_SCOPE = CATALOG_SCOPE + " and s.context in (PRACTICE, ASSIGNMENT) ";
+
+    @Query("select s " + CATALOG_SCOPE + """
+            and s.id = :id
+            and (s.context = PRACTICE or (s.context = ASSIGNMENT and s.userId = :viewer))
+            """)
     Optional<Submission> findVisibleById(long id, long viewer);
 
     boolean existsByProblemId(long problemId);
@@ -45,7 +48,8 @@ public interface SubmissionRepository
             from Submission s
             left join User u on u.id = s.userId
             join Problem p on p.id = s.problemId
-            where ((:personal = true and s.userId = :userId) or s.assignmentProblemId is null) and p.classroomId is null
+            where (s.context = PRACTICE or (:personal = true and s.context = ASSIGNMENT and s.userId = :userId))
+              and p.classroomId is null
               and p.status = PUBLISHED and p.revisionOf is null
               and (:userId is null or s.userId = :userId)
               and (:problemId is null or s.problemId = :problemId)
@@ -100,7 +104,7 @@ public interface SubmissionRepository
             from Submission s
             join Problem p on p.id = s.problemId
             where p.classroomId is null and s.problemId in :problemIds
-              and (s.assignmentProblemId is null or (p.status = PUBLISHED and p.revisionOf is null))
+              and (s.context = PRACTICE or (s.context = ASSIGNMENT and p.status = PUBLISHED and p.revisionOf is null))
               and s.status = com.codeforge.backend.submission.enums.SubmissionStatus.COMPLETED
               and s.verdict in (
                   com.codeforge.backend.submission.enums.SubmissionVerdict.AC,
@@ -127,25 +131,22 @@ public interface SubmissionRepository
             and s.userId = :userId and s.verdict is not null
             and not exists (
                 select 1 from Submission s2 where s2.problemId = s.problemId
-                and s2.userId = :userId and s2.verdict = AC
+                and s2.context in (PRACTICE, ASSIGNMENT) and s2.userId = :userId and s2.verdict = AC
             )
             """)
     long countUnsolvedProblemsByUserId(Long userId);
 
-    @Transactional
-    @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query("""
-            update Submission s
-            set s.status = :failedStatus,
-                s.errorMessage = :errorMessage,
-                s.updatedAt = :updatedAt
-            where s.status in :unfinishedStatuses
-            """)
-    int failUnfinishedSubmissions(
-            @Param("unfinishedStatuses") Collection<SubmissionStatus> unfinishedStatuses,
-            @Param("failedStatus") SubmissionStatus failedStatus,
-            @Param("errorMessage") String errorMessage,
-            @Param("updatedAt") OffsetDateTime updatedAt);
+    @Query(value = """
+            select * from submissions where status = 'PENDING' and next_judge_at <= current_timestamp
+            order by next_judge_at, id limit 1 for update skip locked
+            """, nativeQuery = true)
+    Optional<Submission> claimNext();
+
+    @Query(value = """
+            select * from submissions where id = :id and status = 'JUDGING' and judge_token = :token
+            for update
+            """, nativeQuery = true)
+    Optional<Submission> lockCurrentAttempt(long id, UUID token);
 
     // check if any submission exists with the given testCaseDirectoryId and judging
     boolean existsByTestCaseDirectoryIdAndStatusNot(

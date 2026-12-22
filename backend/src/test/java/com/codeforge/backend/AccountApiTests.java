@@ -4,6 +4,11 @@ import com.codeforge.backend.problem.enums.ProblemStatus;
 import com.codeforge.backend.problem.model.Problem;
 import com.codeforge.backend.problem.repository.ProblemRepository;
 import com.codeforge.backend.submission.service.SubmissionJudgeService;
+import com.codeforge.backend.judge.service.JudgeService;
+import com.codeforge.backend.judge.dto.JudgeResult;
+import com.codeforge.backend.submission.enums.SubmissionVerdict;
+import com.codeforge.backend.submission.queue.JudgeQueueService;
+import org.springframework.web.client.ResourceAccessException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -14,7 +19,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.core.task.TaskRejectedException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -39,7 +43,9 @@ class AccountApiTests {
     @Autowired ObjectMapper mapper;
     @Autowired JdbcTemplate jdbc;
     @Autowired ProblemRepository problems;
-    @MockitoBean SubmissionJudgeService judge;
+    @MockitoBean JudgeService judge;
+    @Autowired SubmissionJudgeService worker;
+    @Autowired JudgeQueueService queue;
     private long id;
     private String token;
 
@@ -160,10 +166,19 @@ class AccountApiTests {
         call(401, "POST", path, body, null);
         var created = call(201, "POST", path, body, token);
         long submission = created.get("id").asLong();
-        verify(judge).judge(submission);
+        assertEquals("PRACTICE", jdbc.queryForObject(
+                "select submission_context from submissions where id=?", String.class, submission));
+        assertEquals("PENDING", created.get("status").asString());
         String detail = path + "/" + submission;
         assertEquals("print(42)", call(200, "GET", detail, null, token).get("sourceCode").asString());
-        assertFalse(call(200, "GET", detail, null, null).has("sourceCode"));
+        jdbc.update("update submissions set failed_test_case='1', failed_input='secret', "
+                + "failed_output='wrong', error_message='internal' where id=?", submission);
+        assertEquals("secret", call(200, "GET", detail, null, token).at("/failedTestCase/input").asString());
+        var anonymous = call(200, "GET", detail, null, null);
+        assertFalse(anonymous.has("sourceCode"));
+        for (String field : new String[]{"failedTestCase", "failedOutput", "errorMessage"}) {
+            assertTrue(!anonymous.has(field) || anonymous.get(field).isNull());
+        }
         String other = admin();
         assertFalse(call(200, "GET", detail, null, other).has("sourceCode"));
         assertEquals(0, call(200, "GET", path + "/me", null, other).get("totalElements").asInt());
@@ -181,7 +196,7 @@ class AccountApiTests {
     }
 
     @Test
-    void rejectsInvalidSubmissionsAndRecordsQueueFailure() throws Exception {
+    void rejectsInvalidSubmissionsAndQueuesValidOnes() throws Exception {
         var problem = new Problem("Sum", "sum", "Add", 1000, 256);
         long problemId = problems.saveAndFlush(problem).getId();
         String path = "/submissions";
@@ -195,10 +210,61 @@ class AccountApiTests {
         assertEquals(0, jdbc.queryForObject("select count(*) from submissions", Integer.class));
         problem.setActiveTestCaseDirectoryId("sum_cases");
         problems.saveAndFlush(problem);
-        doThrow(new TaskRejectedException("full")).when(judge).judge(anyLong());
-        var failed = call(201, "POST", path, body, token);
-        var saved = call(200, "GET", path + "/" + failed.get("id").asLong(), null, token);
-        assertEquals("FAILED", saved.get("status").asString());
-        assertTrue(saved.hasNonNull("errorMessage"));
+        var pending = call(201, "POST", path, body, token);
+        var saved = call(200, "GET", path + "/" + pending.get("id").asLong(), null, token);
+        assertEquals("PENDING", saved.get("status").asString());
+        verifyNoInteractions(judge);
+    }
+
+    private long enqueue() throws Exception {
+        return call(201, "POST", "/submissions", Map.of("problemId", publish(), "language", "cpp",
+                "sourceCode", "main"), token).get("id").asLong();
+    }
+
+    private static final JudgeResult WA = new JudgeResult(SubmissionVerdict.WA, 1, 2, 0, 1, null, null, null);
+
+    @Test
+    void retriesTransportFailureOnSameRowAndCompletesWrongAnswer() throws Exception {
+        long submission = enqueue();
+        when(judge.judge("cpp", "main", "sum_cases", 1000, 256, null))
+                .thenThrow(new ResourceAccessException("timeout")).thenReturn(WA);
+        worker.judge(queue.claim().orElseThrow());
+        assertTrue(queue.claim().isEmpty());
+        jdbc.update("update submissions set next_judge_at=current_timestamp");
+        worker.judge(queue.claim().orElseThrow());
+        assertTrue(queue.claim().isEmpty());
+        assertEquals(1, jdbc.queryForObject("select count(*) from submissions", Integer.class));
+        assertEquals(2, jdbc.queryForObject("select judge_attempts from submissions where id=? "
+                + "and status='COMPLETED' and verdict='WA'", Integer.class, submission));
+    }
+
+    @Test
+    void onlyExpiredLeaseCanBeRecoveredAndLateWorkerCannotOverwriteNewResult() throws Exception {
+        enqueue();
+        var first = queue.claim().orElseThrow();
+        assertTrue(queue.claim().isEmpty());
+        assertEquals(0, queue.recoverExpired());
+        jdbc.update("update submissions set judge_lease_until=current_timestamp");
+        assertEquals(1, queue.recoverExpired());
+        var second = queue.claim().orElseThrow();
+        assertNotEquals(first.token(), second.token());
+        queue.fail(first, new IllegalStateException());
+        assertFalse(queue.complete(first, WA, null, null));
+        assertTrue(queue.complete(second, WA, null, null));
+        assertFalse(queue.complete(second, WA, null, null));
+    }
+
+    @Test
+    void limitsRetriesAndFailsPermanentErrorsImmediately() throws Exception {
+        enqueue();
+        for (int i = 1; i <= 3; i++) {
+            jdbc.update("update submissions set next_judge_at=current_timestamp");
+            queue.fail(queue.claim().orElseThrow(), new ResourceAccessException("timeout"));
+        }
+        assertTrue(queue.claim().isEmpty());
+        assertEquals("FAILED", jdbc.queryForObject("select status from submissions", String.class));
+        jdbc.update("update submissions set judge_attempts=0, status='PENDING'");
+        queue.fail(queue.claim().orElseThrow(), new IllegalArgumentException("invalid"));
+        assertEquals("FAILED", jdbc.queryForObject("select status from submissions", String.class));
     }
 }

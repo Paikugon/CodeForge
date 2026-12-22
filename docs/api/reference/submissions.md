@@ -2,7 +2,7 @@
 
 [Mục lục và quy ước](../README.md)
 
-Gửi `problemId` của đề PUBLISHED, `language` và `sourceCode` tối đa 100.000 ký tự. HTTP 201 xác nhận đã nhận bài. Dùng `id` để đọc lại trạng thái và verdict. Chi tiết công khai không cung cấp mã nguồn của người khác.
+Gửi `problemId` của đề PUBLISHED, `language` và `sourceCode` tối đa 100.000 ký tự. HTTP 201 xác nhận đã nhận bài. Dùng `id` để đọc lại trạng thái và verdict. Với bài luyện tập, chỉ người nộp xem được mã nguồn, lỗi nội bộ và dữ liệu test sai. Trường `compileOutput` vẫn hiển thị công khai nếu có. Với bài nộp trong lớp dùng đề kho chung, endpoint chi tiết kho chung chỉ cho phép chính người nộp xem.
 
 Lịch sử công khai loại mọi lượt nộp trong lớp. Lịch sử cá nhân có cả lượt nộp trong lớp của chính người dùng nếu đề thuộc kho chung và còn PUBLISHED. Đề riêng chỉ tra cứu trong lớp. Để xem theo lớp, dùng [API nộp bài trong lớp](class-submissions.md).
 

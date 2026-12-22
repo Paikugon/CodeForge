@@ -37,7 +37,7 @@ import static org.springframework.http.HttpStatus.*;
 public class ClassSubmissionService {
     private final RunCodeService runner;
     private final SubmissionRepository submissions;
-    private final SubmissionService judge;
+    private final SubmissionService responses;
     private final ClassroomAccessService classrooms;
     private final AssignmentAccessService access;
     private final AssignmentRepository assignments;
@@ -45,13 +45,13 @@ public class ClassSubmissionService {
     private final ProblemRepository problems;
     private final TransactionTemplate transaction;
 
-    ClassSubmissionService(RunCodeService runner, SubmissionRepository submissions, SubmissionService judge,
+    ClassSubmissionService(RunCodeService runner, SubmissionRepository submissions, SubmissionService responses,
             ClassroomAccessService classrooms, AssignmentAccessService access,
             AssignmentRepository assignments, AssignmentProblemRepository links,
             ProblemRepository problems, PlatformTransactionManager manager) {
         this.runner = runner;
         this.submissions = submissions;
-        this.judge = judge;
+        this.responses = responses;
         this.classrooms = classrooms;
         this.access = access;
         this.assignments = assignments;
@@ -61,9 +61,9 @@ public class ClassSubmissionService {
     }
 
     public SubmissionResponse create(long assignmentId, long problemId, long user, ClassSubmissionRequest input) {
-        // Commit the reserved attempt before the asynchronous judge reads it on another connection.
+        // Commit the reserved attempt before the queue worker reads it on another connection.
         Submission saved = transaction.execute(status -> reserve(assignmentId, problemId, user, input));
-        return judge.dispatch(Objects.requireNonNull(saved));
+        return responses.toResponse(Objects.requireNonNull(saved), SubmissionVisibilityPolicy.Viewer.OWNER);
     }
 
     private record Target(Assignment assignment, AssignmentProblem link, Problem problem, boolean late) {}
@@ -125,7 +125,8 @@ public class ClassSubmissionService {
         boolean staff = access.staff(room, user);
         var submission = submissions.classDetail(room, null, staff ? null : user, id)
                 .orElseThrow(ClassSubmissionService::missing);
-        return judge.toResponse(submission);
+        return responses.toResponse(submission, staff ? SubmissionVisibilityPolicy.Viewer.CLASS_STAFF
+                : SubmissionVisibilityPolicy.Viewer.OWNER);
     }
 
     private static ResponseStatusException missing() {
