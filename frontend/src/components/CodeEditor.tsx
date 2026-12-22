@@ -27,7 +27,7 @@ export default function CodeEditor({
         onChange={onChange}
         extensions={extension ? [extension] : []}
         theme={theme}
-        height="350px"
+        height="var(--editor-height, 350px)"
         basicSetup={{ tabSize: 4 }}
       />
       {failed && <p role="alert">{t("app.languageSupportError")}</p>}

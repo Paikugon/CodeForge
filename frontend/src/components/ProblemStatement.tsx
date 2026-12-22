@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Clock, MemoryStick } from "lucide-react";
 import type { ProblemDetail } from "../types/problem";
 import Markdown from "react-markdown";
@@ -10,6 +11,7 @@ export default function ProblemStatement({
 }: {
   problem: ProblemDetail;
 }) {
+  const { t } = useTranslation();
   const samples = problem.testCases
     .filter((testCase) => testCase.isSample === true)
     .sort((a, b) => a.orderIndex - b.orderIndex || a.id - b.id);
@@ -33,12 +35,12 @@ export default function ProblemStatement({
         <div className="live-problem-limits">
           <span>
             <Clock size={15} aria-hidden="true" />
-            Time: {problem.timeLimitMs} ms
+            {t("problemDetail.timeLimit")} {problem.timeLimitMs} ms
           </span>
 
           <span>
             <MemoryStick size={15} aria-hidden="true" />
-            Memory: {problem.memoryLimitMb} MB
+            {t("problemDetail.memoryLimit")} {problem.memoryLimitMb} MB
           </span>
         </div>
 
@@ -62,22 +64,22 @@ export default function ProblemStatement({
 
         {samples.length > 0 && (
           <section className="live-problem-examples">
-            <h2>Examples</h2>
+            <h2>{t("problemDetail.examples")}</h2>
 
             {samples.map((sample, index) => (
               <article className="live-sample" key={sample.id}>
-                <h3>Example {index + 1}</h3>
+                <h3>{t("problemDetail.example", { number: index + 1 })}</h3>
 
                 <div className="live-sample-grid">
                   <div>
-                    <h4>Input</h4>
+                    <h4>{t("problemDetail.input")}</h4>
                     <pre>
                       <code>{sample.input}</code>
                     </pre>
                   </div>
 
                   <div>
-                    <h4>Output</h4>
+                    <h4>{t("problemDetail.output")}</h4>
                     <pre>
                       <code>{sample.expectedOutput}</code>
                     </pre>
