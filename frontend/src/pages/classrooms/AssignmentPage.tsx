@@ -260,7 +260,6 @@ export function AssignmentPage({ room, id }: { room: Classroom; id: string }) {
                       task={task}
                       studentId={student ? user?.id : undefined}
                       open={open && room.status === "ACTIVE"}
-                      done={() => setTab("history")}
                     />
                   )}
               </div>
