@@ -1,5 +1,11 @@
 export const submissionDetailResources = {
   vi: {
+    rejudge: "Chấm lại",
+    confirmRejudge:
+      "Chấm lại bài #{{id}}? Kết quả cũ sẽ bị xóa ngay cả khi lần chấm mới gặp lỗi.",
+    alreadyQueued: "Bài này đang chờ chấm hoặc đang được chấm.",
+    rejudgeError:
+      "Không thể yêu cầu chấm lại. Hãy tải lại để kiểm tra trạng thái.",
     backToProblem: "Quay lại bài tập",
     eyebrow: "BÀI NỘP #{{id}}",
     headline: "Thêm một ý tưởng được rèn thành lời giải.",
@@ -73,6 +79,11 @@ export const submissionDetailResources = {
     },
   },
   en: {
+    rejudge: "Rejudge",
+    confirmRejudge:
+      "Rejudge submission #{{id}}? The previous result will be cleared even if judging fails.",
+    alreadyQueued: "This submission is already queued or being judged.",
+    rejudgeError: "Could not request a rejudge. Refresh to check the status.",
     backToProblem: "Back to problem",
     eyebrow: "SUBMISSION #{{id}}",
     headline: "Another idea, forged into a solution.",

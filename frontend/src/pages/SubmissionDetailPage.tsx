@@ -1,3 +1,5 @@
+import { RejudgeButton } from "../components/RejudgeButton";
+import { useAuth } from "../context/AuthContext";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
@@ -142,6 +144,7 @@ export default function SubmissionDetailPage() {
   const { id } = useParams();
   const { t, i18n } = useTranslation();
   const { theme } = useTheme();
+  const { user } = useAuth();
   const validId = Boolean(id && /^[1-9]\d*$/.test(id));
 
   const submissionQuery = useQuery({
@@ -286,6 +289,13 @@ export default function SubmissionDetailPage() {
         {t("submissionDetail.backToProblem")}
       </Link>
 
+      {user?.role === "ADMIN" && submission.assignmentProblemId == null && (
+        <RejudgeButton
+          key={submission.id}
+          submission={submission}
+          path={`/submissions/${submission.id}`}
+        />
+      )}
       <div className="verdict-banner" role="status" aria-live="polite">
         <ResultIcon
           size={32}

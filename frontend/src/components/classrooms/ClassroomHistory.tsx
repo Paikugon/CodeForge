@@ -1,3 +1,4 @@
+import { RejudgeButton } from "../RejudgeButton";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Submission } from "../../types/submission";
@@ -6,7 +7,11 @@ import type {
   Assignment,
   ClassroomSubmission,
 } from "../../types/classroom";
-import { classroomsPath, formatDate } from "../../utils/classroom";
+import {
+  canEditClassroom,
+  classroomsPath,
+  formatDate,
+} from "../../utils/classroom";
 import { useClassroomQuery } from "./useClassroom";
 import { ClassroomList, ClassroomLoading } from "./ClassroomUi";
 
@@ -23,7 +28,13 @@ export function ClassroomHistory({
   const [id, setId] = useState<number>();
   return (
     <>
-      {id && <Result path={path + "/" + id} />}
+      {id && (
+        <Result
+          key={id}
+          manager={canEditClassroom(room)}
+          path={path + "/" + id}
+        />
+      )}
       <ClassroomList<ClassroomSubmission>
         poll={judging}
         path={path + (task ? "?assignmentId=" + task.id : "")}
@@ -48,7 +59,7 @@ export function ClassroomHistory({
   );
 }
 
-function Result({ path }: { path: string }) {
+function Result({ path, manager }: { path: string; manager: boolean }) {
   const q = useClassroomQuery<Submission>(path, judging);
   const s = q.data;
   return s ? (
@@ -56,6 +67,7 @@ function Result({ path }: { path: string }) {
       <h2>
         #{s.id} · {s.verdict || s.status}
       </h2>
+      {manager && <RejudgeButton submission={s} path={path} />}
       {s.passedTestCases != null && (
         <p>
           {s.passedTestCases}/{s.totalTestCases} · {s.executionTimeMs} ms ·{" "}

@@ -19,6 +19,7 @@ export type FailedTestCase = {
 };
 
 export type Submission = {
+  assignmentProblemId?: number;
   id: number;
   userId: number;
   username: string;
