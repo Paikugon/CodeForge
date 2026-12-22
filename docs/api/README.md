@@ -1,6 +1,6 @@
 # CodeForge REST API
 
-Tài liệu gồm 102 endpoint chia theo 13 chức năng. Mỗi trang liệt kê quyền truy cập, tham số query, mã HTTP thành công, dữ liệu trả về và ví dụ cho request có body.
+Tài liệu gồm 104 endpoint chia theo 13 chức năng. Mỗi trang liệt kê quyền truy cập, tham số query, mã HTTP thành công, dữ liệu trả về và ví dụ cho request có body.
 
 | Chức năng | Số endpoint |
 |---|---:|
@@ -15,8 +15,8 @@ Tài liệu gồm 102 endpoint chia theo 13 chức năng. Mỗi trang liệt kê
 | [Duyệt và sửa đề đã công bố](reference/review.md) | 5 |
 | [Testcase và đồng bộ dữ liệu](reference/test-cases.md) | 13 |
 | [Thẻ phân loại đề](reference/tags.md) | 5 |
-| [Nộp bài và lịch sử kho chung](reference/submissions.md) | 4 |
-| [Nộp bài và lịch sử trong lớp](reference/class-submissions.md) | 4 |
+| [Nộp bài và lịch sử kho chung](reference/submissions.md) | 5 |
+| [Nộp bài và lịch sử trong lớp](reference/class-submissions.md) | 5 |
 
 ## Gọi API lần đầu
 

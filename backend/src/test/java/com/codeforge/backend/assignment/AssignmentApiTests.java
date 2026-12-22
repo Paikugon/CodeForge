@@ -254,6 +254,28 @@ class AssignmentApiTests {
     private static final Map<String, String> CODE = Map.of("language", "cpp", "sourceCode", "int main(){}");
 
     @Test
+    void rejudgeUsesClassroomPermissionsAndPreservesFreeAttempt() throws Exception {
+        String path = create(payload());
+        call(204, "POST", path + "/publish", null, owner);
+        var result = call(201, "POST", path + "/problems/" + publicId + "/submissions", CODE, learner);
+        long id = result.get("id").asLong();
+        String endpoint = classroom + "/submissions/" + id + "/rejudge";
+        jdbc.update("update submissions set status='FAILED' where id=?", id);
+        call(403, "POST", endpoint, null, learner);
+        call(403, "POST", endpoint, null, other);
+        call(404, "POST", "/submissions/" + id + "/rejudge", null, other);
+        call(204, "POST", endpoint, null, owner);
+        call(409, "POST", endpoint, null, owner);
+        jdbc.update("update submissions set status='COMPLETED', verdict='AC' where id=?", id);
+        var grade = call(200, "GET", path + "/progress/me", null, learner);
+        assertEquals(0, grade.at("/problems/0/usedAttempts").asInt());
+        assertEquals(0, submissions.usedAttempts(result.get("assignmentProblemId").asLong(), learnerId));
+        call(204, "PATCH", classroom + "/members/" + otherId + "/role", Map.of("role", "TEACHER"), owner);
+        call(204, "POST", endpoint, null, other);
+        assertEquals(1, submissions.count());
+    }
+
+    @Test
     void classAcForSharedProblemCountsInStatsAndPersonalHistoryOnly() throws Exception {
         String path = create(payload());
         call(204, "POST", path + "/publish", null, owner);

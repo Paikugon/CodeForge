@@ -60,6 +60,7 @@ public interface GradeRepository extends Repository<Assignment, Long> {
         long getSubmissions();
         long getPending();
         long getErrors();
+        long getUsedAttempts();
         long getAccepted();
         long getOnTimeAc();
         long getLateCount();
@@ -68,6 +69,9 @@ public interface GradeRepository extends Repository<Assignment, Long> {
     // Only grouped counts leave the database. No source code or hidden testcase data is loaded.
     @Query("""
             select s.userId as userId, link.id as linkId, count(s) as submissions,
+                sum(case when s.originalAttemptCharged = true or (s.originalAttemptCharged is null
+                    and s.status <> FAILED and (s.verdict is null or s.verdict <> SE))
+                    then 1 else 0 end) as usedAttempts,
                 sum(case when s.status in (PENDING, JUDGING) then 1 else 0 end) as pending,
                 sum(case when s.status = FAILED or (s.status = COMPLETED and
                     (s.verdict = SE or s.verdict is null)) then 1 else 0 end) as errors,

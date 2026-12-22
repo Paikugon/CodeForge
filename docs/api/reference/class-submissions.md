@@ -28,6 +28,11 @@ Thống kê công khai gồm tổng lượt nộp, tỷ lệ chấp nhận của
 | Nộp lời giải trong bài tập | `POST /api/assignments/{assignmentId}/problems/{problemId}/submissions` | STUDENT được giao | — | 201 `SubmissionResponse` |
 | Lịch sử theo lớp | `GET /api/classrooms/{classroomId}/submissions` | Thành viên lớp | `assignmentId`, `userId`, `problemId`, `page`, `size` | 200 `Page<ClassSubmissionSummary>` |
 | Chi tiết lượt nộp trong lớp | `GET /api/classrooms/{classroomId}/submissions/{id}` | Thành viên lớp | — | 200 `SubmissionResponse` |
+| Chấm lại một bài | `POST /api/classrooms/{classroomId}/submissions/{id}/rejudge` | OWNER hoặc TEACHER của lớp đang hoạt động | — | 204 |
+
+Không gửi body. Giữ nguyên số thứ tự, trạng thái nộp muộn và việc lượt nộp ban đầu có tính vào hạn mức hay không. Chỉ chấm lại bài `COMPLETED` hoặc `FAILED`. Nếu bài đang chờ hoặc đang chấm, API trả 409 `CODE_SUBMISSION_ALREADY_QUEUED`.
+
+HTTP 204 xác nhận bài đã vào hàng đợi. Đọc lại chi tiết theo ID cũ. Kết quả trước bị xóa ngay, kể cả khi lần chấm mới thất bại. Worker dùng bộ test đang hoạt động khi bắt đầu chấm.
 
 ## Ví dụ request
 

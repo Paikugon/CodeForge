@@ -129,6 +129,12 @@ public class ClassSubmissionService {
                 : SubmissionVisibilityPolicy.Viewer.OWNER);
     }
 
+    @Transactional
+    public void rejudge(long room, long id, long user) {
+        access.requireManager(room, user);
+        responses.requeue(submissions.lockAssignment(room, id).orElseThrow(ClassSubmissionService::missing));
+    }
+
     private static ResponseStatusException missing() {
         return new ResponseStatusException(NOT_FOUND, SUBMISSION_NOT_FOUND);
     }

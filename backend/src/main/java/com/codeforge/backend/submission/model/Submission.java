@@ -100,7 +100,29 @@ public class Submission {
     @Column(name = "failed_output", columnDefinition = "TEXT")
     private String failedOutput;
 
+    private Boolean originalAttemptCharged;
     private int judgeAttempts;
+
+    public void requeueForJudging(OffsetDateTime now) {
+        if (status != SubmissionStatus.COMPLETED && status != SubmissionStatus.FAILED) {
+            throw new IllegalStateException("Submission is already queued");
+        }
+        if (context == SubmissionContext.ASSIGNMENT && originalAttemptCharged == null) {
+            originalAttemptCharged = status != SubmissionStatus.FAILED && verdict != SubmissionVerdict.SE;
+        }
+        status = SubmissionStatus.PENDING;
+        verdict = null;
+        executionTimeMs = memoryUsedKb = null;
+        passedTestCases = totalTestCases = 0;
+        compileOutput = errorMessage = null;
+        failedTestCase = failedInput = failedExpectedOutput = failedOutput = null;
+        testCaseDirectoryId = null;
+        judgeAttempts = 0;
+        judgeStartedAt = judgeLeaseUntil = null;
+        judgeToken = null;
+        nextJudgeAt = now;
+    }
+
     @Column(insertable = false, columnDefinition = "timestamp with time zone default current_timestamp")
     private OffsetDateTime nextJudgeAt;
     private OffsetDateTime judgeStartedAt;

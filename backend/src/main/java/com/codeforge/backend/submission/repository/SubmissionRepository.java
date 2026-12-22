@@ -1,5 +1,7 @@
 package com.codeforge.backend.submission.repository;
 
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.Collection;
@@ -37,6 +39,16 @@ public interface SubmissionRepository
             """)
     Optional<Submission> findVisibleById(long id, long viewer);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select s from Submission s where s.id = :id and s.context = PRACTICE")
+    Optional<Submission> lockPractice(long id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select s from Submission s where s.id = :id and s.context = ASSIGNMENT and exists "
+            + "(select 1 from AssignmentProblem link join Assignment a on a.id = link.assignmentId "
+            + "where link.id = s.assignmentProblemId and a.classroomId = :room)")
+    Optional<Submission> lockAssignment(long room, long id);
+
     boolean existsByProblemId(long problemId);
 
     @Query("""
@@ -66,7 +78,8 @@ public interface SubmissionRepository
 
     @Query("""
             select count(s) from Submission s where s.assignmentProblemId = :linkId and s.userId = :userId
-            and s.status <> FAILED and (s.verdict is null or s.verdict <> SE)
+            and (s.originalAttemptCharged = true or (s.originalAttemptCharged is null
+                 and s.status <> FAILED and (s.verdict is null or s.verdict <> SE)))
             """)
     long usedAttempts(long linkId, long userId);
 

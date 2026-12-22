@@ -1,5 +1,6 @@
 package com.codeforge.backend.submission.controller;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import com.codeforge.backend.common.pagination.PaginationValidator;
 import com.codeforge.backend.submission.dto.SubmissionRequest;
 import com.codeforge.backend.submission.dto.SubmissionListResponse;
@@ -33,6 +34,13 @@ public class SubmissionController {
             @Valid @RequestBody SubmissionRequest request,
             @AuthenticationPrincipal Jwt jwt) {
         return submissionService.create(request, Long.parseLong(jwt.getSubject()));
+    }
+
+    @PostMapping("/{id}/rejudge")
+    @PreAuthorize("hasRole('ADMIN')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void rejudge(@PathVariable long id) {
+        submissionService.rejudge(id);
     }
 
     @GetMapping("/{id}")

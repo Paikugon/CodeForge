@@ -216,6 +216,33 @@ class AccountApiTests {
         verifyNoInteractions(judge);
     }
 
+    @Test
+    void adminRejudgesSameRowAndDiscardsPreviousDiagnostics() throws Exception {
+        long submission = enqueue();
+        String path = "/submissions/" + submission + "/rejudge";
+        String manager = admin();
+        call(401, "POST", path, null, null);
+        call(403, "POST", path, null, token);
+        call(409, "POST", path, null, manager);
+        var job = queue.claim().orElseThrow();
+        call(409, "POST", path, null, manager);
+        assertTrue(queue.complete(job, WA, "old", "old"));
+        var created = jdbc.queryForObject("select created_at from submissions", String.class);
+        call(204, "POST", path, null, manager);
+        call(409, "POST", path, null, manager);
+        assertEquals(created, jdbc.queryForObject("select created_at from submissions where id=? and status='PENDING' "
+                + "and verdict is null and judge_attempts=0 and failed_input is null and execution_time_ms is null "
+                + "and total_test_cases=0 and test_case_directory_id is null", String.class, submission));
+        var retry = queue.claim().orElseThrow();
+        assertEquals(submission, retry.id());
+        assertEquals("main", retry.source());
+        queue.fail(retry, new IllegalArgumentException());
+        call(204, "POST", path, null, manager);
+        assertTrue(queue.complete(queue.claim().orElseThrow(),
+                new JudgeResult(SubmissionVerdict.AC, 1, 2, 1, 1, null, null, null), null, null));
+        assertEquals("AC", jdbc.queryForObject("select verdict from submissions", String.class));
+    }
+
     private long enqueue() throws Exception {
         return call(201, "POST", "/submissions", Map.of("problemId", publish(), "language", "cpp",
                 "sourceCode", "main"), token).get("id").asLong();

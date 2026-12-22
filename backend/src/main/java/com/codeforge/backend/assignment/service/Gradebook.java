@@ -41,8 +41,8 @@ final class Gradebook {
                     0, NOT_SUBMITTED, 0, 0, 0, 0, 0, 0, false);
         }
         boolean solved = r.getAccepted() > 0;
-        long used = r.getSubmissions() - r.getErrors();
-        var status = solved ? ACCEPTED : r.getPending() > 0 ? JUDGING : used > 0 ? ATTEMPTED : SYSTEM_ERROR;
+        long used = r.getUsedAttempts();
+        var status = solved ? ACCEPTED : r.getPending() > 0 ? JUDGING : r.getSubmissions() > r.getErrors() ? ATTEMPTED : SYSTEM_ERROR;
         return new ProblemGrade(item.getLinkId(), item.getProblemId(), item.getTitle(), item.getPoints(),
                 solved ? item.getPoints() : 0, status, r.getSubmissions(), used, r.getPending(), r.getErrors(),
                 r.getAccepted(), r.getLateCount(), solved && r.getOnTimeAc() == 0);

@@ -14,6 +14,11 @@ Lịch sử công khai loại mọi lượt nộp trong lớp. Lịch sử cá n
 | Chi tiết theo quyền xem | `GET /api/submissions/{id}` | Công khai | — | 200 `SubmissionResponse` |
 | Lịch sử công khai | `GET /api/submissions` | Công khai | `problemId`, `page`, `size`, `sort` | 200 `Page<SubmissionListResponse>` |
 | Lịch sử cá nhân | `GET /api/submissions/me` | Đã đăng nhập | `problemId`, `verdict`, `page`, `size`, `sort` | 200 `Page<SubmissionListResponse>` |
+| Chấm lại một bài | `POST /api/submissions/{id}/rejudge` | ADMIN | — | 204 |
+
+Không gửi body. Chỉ áp dụng cho bài luyện tập. Với bài nộp trong lớp, dùng API của lớp. Chỉ chấm lại bài `COMPLETED` hoặc `FAILED`. Nếu bài đang chờ hoặc đang chấm, API trả 409 `CODE_SUBMISSION_ALREADY_QUEUED`.
+
+HTTP 204 xác nhận bài đã vào hàng đợi. Đọc lại chi tiết theo ID cũ. Kết quả trước bị xóa ngay, kể cả khi lần chấm mới thất bại. Worker dùng bộ test đang hoạt động khi bắt đầu chấm.
 
 ## Ví dụ request
 

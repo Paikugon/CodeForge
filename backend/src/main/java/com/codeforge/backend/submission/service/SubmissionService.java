@@ -53,6 +53,25 @@ public class SubmissionService {
         return toResponse(submissionRepository.saveAndFlush(submission), Viewer.OWNER);
     }
 
+    @Transactional
+    public void rejudge(long id) {
+        requeue(submissionRepository.lockPractice(id).orElseThrow(() ->
+                new ResponseStatusException(NOT_FOUND, SUBMISSION_NOT_FOUND)));
+    }
+
+    void requeue(Submission submission) {
+        switch (submission.getStatus()) {
+            case PENDING, JUDGING -> throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "CODE_SUBMISSION_ALREADY_QUEUED");
+            case COMPLETED, FAILED -> {
+                var problem = problemRepository.findById(submission.getProblemId()).orElseThrow(() ->
+                        new ResponseStatusException(NOT_FOUND, PROBLEM_NOT_FOUND));
+                requireReady(problem, submission.getLanguage());
+                submission.requeueForJudging(java.time.OffsetDateTime.now());
+            }
+        }
+    }
+
     static void requireReady(Problem problem, String language) {
         if (!language.equalsIgnoreCase("cpp")
                 && !language.equalsIgnoreCase("java")

@@ -49,6 +49,12 @@ public class ClassSubmissionController {
         return service.history(classroomId, assignmentId, Long.parseLong(jwt.getSubject()), userId, problemId, pageable);
     }
 
+    @PostMapping("/classrooms/{classroomId}/submissions/{id}/rejudge")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void rejudge(@PathVariable long classroomId, @PathVariable long id, @AuthenticationPrincipal Jwt jwt) {
+        service.rejudge(classroomId, id, Long.parseLong(jwt.getSubject()));
+    }
+
     @GetMapping("/classrooms/{classroomId}/submissions/{id}")
     public SubmissionResponse detail(@PathVariable long classroomId, @PathVariable long id,
             @AuthenticationPrincipal Jwt jwt) {
