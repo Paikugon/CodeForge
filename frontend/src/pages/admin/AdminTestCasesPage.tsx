@@ -65,10 +65,15 @@ export default function AdminTestCasesPage({
   const isDraft =
     problem.data?.status === "DRAFT" || problem.data?.status === "REJECTED";
   const revision = problem.data?.revisionOf !== undefined;
-  const canViewCases = canManage || (isOwner && isDraft);
+  const canViewCases = problem.data?.classroomId
+    ? isDraft
+    : canManage || (isOwner && isDraft);
   const canEdit = canViewCases && !published && (!revision || isDraft);
   const canAdd = canEdit;
-  const canSync = !revision && (canManage || (isOwner && published));
+  const canSync =
+    !problem.data?.classroomId &&
+    !revision &&
+    (canManage || (isOwner && published));
   const query = useQuery({
     queryKey: ["admin", "test-cases", id, page],
     queryFn: ({ signal }) => getTestCaseSummaries(id, page, signal),

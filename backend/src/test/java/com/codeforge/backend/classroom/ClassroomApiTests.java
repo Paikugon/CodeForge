@@ -78,6 +78,7 @@ class ClassroomApiTests {
         assertEquals(1, call(200, "GET", "/me/invites", null, student).get("content").size());
         call(200, "GET", path, null, student);
         call(200, "POST", "/join-by-code", code, student);
+        assertEquals("STUDENT", call(200, "GET", path, null, student).get("myRole").asString());
         call(403, "POST", path+"/invites", Map.of(), student);
         call(204, "POST", path+"/transfer-ownership", Map.of("userId", studentId), owner);
         call(403, "DELETE", path, null, owner);
@@ -93,6 +94,8 @@ class ClassroomApiTests {
         String other = create("OPEN", 2);
         call(200, "GET", path, null, null);
         call(200, "POST", path+"/join", null, student);
+        assertTrue(call(200, "GET", path, null, student).get("joinPending").asBoolean());
+        assertFalse(call(200, "GET", path, null, manager).get("joinPending").asBoolean());
         call(409, "POST", path+"/join", null, student);
         String requests = "/join-requests";
         long key = call(200, "GET", path+requests, null, owner).get("content").get(0).get("id").asLong();
@@ -100,6 +103,7 @@ class ClassroomApiTests {
         call(404, "POST", other+approve, null, owner);
         call(403, "POST", path+approve, null, manager);
         call(204, "POST", path+approve, null, owner);
+        assertFalse(call(200, "GET", path, null, student).get("joinPending").asBoolean());
         String member = path+"/members/"+studentId;
         call(204, "POST", member+"/ban", null, owner);
         call(403, "GET", path+"/members", null, student);
@@ -109,8 +113,10 @@ class ClassroomApiTests {
         call(204, "POST", member+"/unban", null, owner);
         call(403, "GET", path+"/members", null, student);
         call(200, "POST", "/join-by-code", code, student);
+        assertEquals("STUDENT", call(200, "GET", path, null, student).get("myRole").asString());
         call(204, "POST", path+"/leave", null, student);
-        call(403, "POST", "/join-by-code", code, manager);
+        assertEquals("CODE_CLASSROOM_INVITE_EXHAUSTED",
+                call(403, "POST", "/join-by-code", code, manager).get("message").asString());
     }
 
     @Test
@@ -154,7 +160,8 @@ class ClassroomApiTests {
         call(200, "POST", "/preview-by-code", code, student);
         call(403, "GET", path+"/members", null, student);
         call(204, "DELETE", path+"/invites/"+invite.get("id").asLong(), null, owner);
-        call(403, "POST", "/preview-by-code", code, student);
+        assertEquals("CODE_CLASSROOM_INVITE_REVOKED",
+                call(403, "POST", "/preview-by-code", code, student).get("message").asString());
         call(403, "POST", "/join-by-code", code, student);
     }
 
@@ -224,6 +231,8 @@ class ClassroomApiTests {
         var expired = call(201, "POST", approval + "/invites", target, owner);
         jdbc.update("update classroom_invites set expires_at = current_timestamp where id = ?",
                 expired.get("id").asLong());
+        assertEquals("CODE_CLASSROOM_INVITE_EXPIRED", call(403, "POST", "/preview-by-code",
+                Map.of("code", expired.get("code").asString()), student).get("message").asString());
         var used = call(201, "POST", approval + "/invites", target, owner);
         call(200, "POST", "/join-by-code", Map.of("code", used.get("code").asString()), student);
         assertTwoPages("/me/invites", student, "id");

@@ -50,10 +50,14 @@ public class ClassroomInvite {
         uses++;
     }
 
-    public boolean valid(long user) {
-        return !revoked && (targetUserId == null || targetUserId == user)
-                && (expiresAt == null || expiresAt.isAfter(OffsetDateTime.now()))
-                && (maxUses == null || uses < maxUses);
+    public enum Availability { VALID, WRONG_RECIPIENT, REVOKED, EXPIRED, EXHAUSTED }
+
+    public Availability availability(long user) {
+        if (targetUserId != null && targetUserId != user) return Availability.WRONG_RECIPIENT;
+        if (revoked) return Availability.REVOKED;
+        if (expiresAt != null && !expiresAt.isAfter(OffsetDateTime.now())) return Availability.EXPIRED;
+        if (maxUses != null && uses >= maxUses) return Availability.EXHAUSTED;
+        return Availability.VALID;
     }
 
     public Long getId() {

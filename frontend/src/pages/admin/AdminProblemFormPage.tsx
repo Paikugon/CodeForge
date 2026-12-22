@@ -44,9 +44,11 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
   const isDraft = problem?.status === "DRAFT" || problem?.status === "REJECTED";
   const published = problem?.status === "PUBLISHED";
   const revisionOf = problem?.revisionOf;
-  const canEdit =
-    !problem ||
-    (!published && (isDraft ? canManage || isOwner : canManage && !revisionOf));
+  const canEdit = problem?.classroomId
+    ? isDraft
+    : !problem ||
+      (!published &&
+        (isDraft ? canManage || isOwner : canManage && !revisionOf));
   const canReview =
     canManage && (isAdmin || !isOwner) && problem?.status === "PENDING_REVIEW";
   const [reviewAction, setReviewAction] =
@@ -56,6 +58,7 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
   const tabs = ["general", "statement", "judging", "test-cases"] as const;
   type EditorTab = (typeof tabs)[number];
   const [search, setSearch] = useSearchParams();
+  const classroomId = Number(search.get("classroomId")) || undefined;
   const requestedTab = search.get("tab");
   const activeTab: EditorTab =
     requestedTab === "statement" ||
@@ -108,7 +111,9 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
   });
   const mutation = useMutation({
     mutationFn: (request: ProblemRequest) =>
-      problem ? updateProblem(problem.id, request) : createProblem(request),
+      problem
+        ? updateProblem(problem.id, request)
+        : createProblem({ ...request, classroomId }),
     retry: false,
     onSuccess: async (result) => {
       client.setQueryData(["admin", "problem", String(result.id)], result);
@@ -237,7 +242,7 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
                 {t(revision.isPending ? "revision.opening" : "revision.open")}
               </button>
             )}
-            {isOwner && isDraft && (
+            {!problem.classroomId && isOwner && isDraft && (
               <button
                 type="button"
                 className="button"
@@ -258,7 +263,11 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
               </button>
             )}
             {(canReview ||
-              (isAdmin && isOwner && !revisionOf && problem.status === "DRAFT")) && (
+              (!problem.classroomId &&
+                isAdmin &&
+                isOwner &&
+                !revisionOf &&
+                problem.status === "DRAFT")) && (
               <button
                 type="button"
                 className="button primary"
@@ -285,7 +294,9 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
             </p>
           )}
           {revision.isError && <AdminError error={revision.error} />}
-          {!reviewAction && review.isError && <AdminError error={review.error} />}
+          {!reviewAction && review.isError && (
+            <AdminError error={review.error} />
+          )}
           {problem.reviewNote && (
             <p className="admin-note" style={{ whiteSpace: "pre-wrap" }}>
               <strong>{t("review.note")}</strong>
@@ -634,6 +645,7 @@ export default function AdminProblemFormPage({
 }) {
   const { t } = useTranslation("admin");
   const { id } = useParams();
+  const [params] = useSearchParams();
   const valid = create || validAdminId(id);
   const query = useQuery({
     queryKey: ["admin", "problem", id],
@@ -643,15 +655,24 @@ export default function AdminProblemFormPage({
     staleTime: 30_000,
     refetchOnWindowFocus: false,
   });
+  const room = create
+    ? Number(params.get("classroomId"))
+    : query.data?.classroomId;
   return (
     <section className="live-admin">
       <div className="admin-heading">
         <div className="admin-heading-start">
-          <Link to="/admin/problems" className="button">
+          <Link
+            to={room ? `/classrooms/${room}?tab=bank` : "/admin/problems"}
+            className="button"
+          >
             <ArrowLeft size={16} aria-hidden="true" />
             {t("back")}
           </Link>
-          <h1>{t(create ? "newProblem" : "editProblem")}</h1>
+          <h1>
+            {t(create ? "newProblem" : "editProblem")}
+            {room ? ` · #${room}` : ""}
+          </h1>
         </div>
       </div>
       {!valid ? (
@@ -664,9 +685,11 @@ export default function AdminProblemFormPage({
         <AdminError error={query.error} retry={() => void query.refetch()} />
       ) : (
         <ProblemForm
-          key={query.data.status === "PENDING_REVIEW"
-            ? `${query.data.id}:${query.data.reviewToken ?? "pending"}`
-            : query.data.id}
+          key={
+            query.data.status === "PENDING_REVIEW"
+              ? `${query.data.id}:${query.data.reviewToken ?? "pending"}`
+              : query.data.id
+          }
           problem={query.data}
         />
       )}

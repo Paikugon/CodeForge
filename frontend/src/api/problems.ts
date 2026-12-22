@@ -8,6 +8,7 @@ import type { RunCodeRequest, RunCodeResponse } from "../types/run";
 import { apiRequest, createQuery } from "./http";
 
 export type ProblemRequest = {
+  classroomId?: number;
   title: string;
   slug: string;
   description: string;

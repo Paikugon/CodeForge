@@ -16,17 +16,22 @@ export const adminResources = {
       open: "Tạo hoặc mở bản chỉnh sửa",
       opening: "Đang mở bản chỉnh sửa…",
       original: "Xem bài đang xuất bản",
-      draftNote: "Bản chỉnh sửa chỉ thay thế đề và bộ test đang dùng sau khi được duyệt.",
-      publishedNote: "Dùng bản chỉnh sửa để đề xuất thay đổi đề bài hoặc test case.",
-      testCaseNote: "Thêm, sửa hoặc xóa test case qua bản chỉnh sửa và gửi duyệt.",
-      approveNote: "Bản chỉnh sửa đã lưu sẽ thay thế đề và bộ test hiện hành sau khi đồng bộ thành công.",
+      draftNote:
+        "Bản chỉnh sửa chỉ thay thế đề và bộ test đang dùng sau khi được duyệt.",
+      publishedNote:
+        "Dùng bản chỉnh sửa để đề xuất thay đổi đề bài hoặc test case.",
+      testCaseNote:
+        "Thêm, sửa hoặc xóa test case qua bản chỉnh sửa và gửi duyệt.",
+      approveNote:
+        "Bản chỉnh sửa đã lưu sẽ thay thế đề và bộ test hiện hành sau khi đồng bộ thành công.",
       viewCase: "Xem test case",
     },
     review: {
       queue: "Hàng chờ duyệt",
       "submit-review": "Gửi duyệt",
       "withdraw-review": "Rút yêu cầu duyệt",
-      withdrawNote: "Bản này sẽ quay về bản nháp để bạn chỉnh sửa và gửi duyệt lại.",
+      withdrawNote:
+        "Bản này sẽ quay về bản nháp để bạn chỉnh sửa và gửi duyệt lại.",
       approve: "Duyệt và xuất bản",
       reject: "Từ chối",
       note: "Lý do từ chối",
@@ -177,11 +182,13 @@ export const adminResources = {
       CODE_PASSWORD_LENGTH_INVALID: "Mật khẩu cần có 8–72 ký tự.",
       generic: "Không thể hoàn tất yêu cầu. Hãy kiểm tra kết nối và thử lại.",
       CODE_PROBLEM_ALREADY_EXISTS: "Slug đã được sử dụng.",
-      CODE_PROBLEM_REVIEW_VERSION_CHANGED: "Bản gửi duyệt đã thay đổi. Hãy xem lại trước khi quyết định.",
+      CODE_PROBLEM_REVIEW_VERSION_CHANGED:
+        "Bản gửi duyệt đã thay đổi. Hãy xem lại trước khi quyết định.",
       CODE_PROBLEM_HAS_SUBMISSIONS: "Bài đã có submissions nên không thể xóa.",
       CODE_PROBLEM_NOT_FOUND: "Không tìm thấy bài tập.",
       CODE_PROBLEM_REVISION_REQUIRED: "Hãy chỉnh sửa thông qua bản đề xuất.",
-      CODE_PROBLEM_HAS_OPEN_REVISION: "Bài đang có bản chỉnh sửa chưa được áp dụng.",
+      CODE_PROBLEM_HAS_OPEN_REVISION:
+        "Bài đang có bản chỉnh sửa chưa được áp dụng.",
       CODE_TEST_CASE_NOT_FOUND:
         "Một test case không tồn tại hoặc không thuộc bài này.",
       CODE_REQUEST_VALIDATION_FAILED:
@@ -189,8 +196,7 @@ export const adminResources = {
       CODE_SPJ_SOURCE_REQUIRED: "Hãy nhập mã nguồn Special Judge.",
       CODE_TEST_CASE_ORDER_EXHAUSTED:
         "Không còn thứ tự tự động khả dụng. Hãy chọn lại thứ tự nhỏ hơn.",
-      CODE_TEST_CASE_SYNC_FAILED:
-        "Đồng bộ test case thất bại. Hãy thử lại.",
+      CODE_TEST_CASE_SYNC_FAILED: "Đồng bộ test case thất bại. Hãy thử lại.",
       CODE_TEST_CASE_IMPORT_TOO_LARGE:
         "Dữ liệu quá lớn: tối đa 5 MiB/file và 50 MiB/đợt sau giải nén.",
       CODE_TEST_CASE_IMPORT_COUNT: "Một đợt import cần từ 1 đến 100 cặp test.",
@@ -222,17 +228,22 @@ export const adminResources = {
       open: "Create or open revision",
       opening: "Opening revision…",
       original: "View published problem",
-      draftNote: "This revision updates the published problem and its test cases after approval.",
-      publishedNote: "Use a revision to propose changes to the problem or its test cases.",
-      testCaseNote: "Add, edit, or remove test cases in a revision and submit it for review.",
-      approveNote: "The saved revision replaces the published version after the judge sync succeeds.",
+      draftNote:
+        "This revision updates the published problem and its test cases after approval.",
+      publishedNote:
+        "Use a revision to propose changes to the problem or its test cases.",
+      testCaseNote:
+        "Add, edit, or remove test cases in a revision and submit it for review.",
+      approveNote:
+        "The saved revision replaces the published version after the judge sync succeeds.",
       viewCase: "View test case",
     },
     review: {
       queue: "Review queue",
       "submit-review": "Submit for review",
       "withdraw-review": "Withdraw from review",
-      withdrawNote: "This version will return to draft so you can edit and resubmit it.",
+      withdrawNote:
+        "This version will return to draft so you can edit and resubmit it.",
       approve: "Approve and publish",
       reject: "Reject",
       note: "Rejection reason",
@@ -383,7 +394,8 @@ export const adminResources = {
       generic:
         "Unable to complete the request. Check your connection and try again.",
       CODE_PROBLEM_ALREADY_EXISTS: "This slug is already in use.",
-      CODE_PROBLEM_REVIEW_VERSION_CHANGED: "The submitted version changed. Check it again before reviewing.",
+      CODE_PROBLEM_REVIEW_VERSION_CHANGED:
+        "The submitted version changed. Check it again before reviewing.",
       CODE_PROBLEM_REVISION_REQUIRED: "Use a revision to make changes.",
       CODE_PROBLEM_HAS_OPEN_REVISION: "This problem has an open revision.",
       CODE_PROBLEM_HAS_SUBMISSIONS:
@@ -396,8 +408,7 @@ export const adminResources = {
       CODE_SPJ_SOURCE_REQUIRED: "Enter the Special Judge source code.",
       CODE_TEST_CASE_ORDER_EXHAUSTED:
         "No automatic order index is available. Choose a smaller order index.",
-      CODE_TEST_CASE_SYNC_FAILED:
-        "Test-case syncing failed. Please try again.",
+      CODE_TEST_CASE_SYNC_FAILED: "Test-case syncing failed. Please try again.",
       CODE_TEST_CASE_IMPORT_TOO_LARGE:
         "Import exceeds 5 MiB/file or 50 MiB/batch after decompression.",
       CODE_TEST_CASE_IMPORT_COUNT:

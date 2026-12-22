@@ -9,6 +9,7 @@ import {
 import {
   ChevronRight,
   Code2,
+  GraduationCap,
   FileClock,
   Menu,
   Moon,
@@ -29,7 +30,7 @@ export default function AppLayout() {
 
   const { theme, toggleTheme } = useTheme();
 
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   const { hasToken, user, signOut } = useAuth();
   const navigate = useNavigate();
@@ -94,6 +95,13 @@ export default function AppLayout() {
           >
             <Code2 size={19} />
             Practice
+          </NavLink>
+          <NavLink
+            to="/classrooms"
+            className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}
+          >
+            <GraduationCap size={19} />
+            {i18n.language === "vi" ? "Lớp học" : "Classrooms"}
           </NavLink>
           <NavLink
             to="/submissions"
@@ -170,20 +178,24 @@ export default function AppLayout() {
             <span className="breadcrumb-root">Workspace</span>
             <ChevronRight size={14} />
             <strong>
-              {pathname.startsWith("/admin/")
-                ? problemManagementTitle
-                : pathname.startsWith("/profile") ||
-                    pathname.startsWith("/users/")
-                  ? t("profile:title")
-                  : pathname === "/register"
-                    ? t("account:register")
-                    : pathname === "/login"
-                      ? t("auth.login")
-                      : pathname.startsWith("/submissions")
-                        ? t("submissionHistory:title")
-                        : pathname.startsWith("/problems/")
-                          ? "Problem"
-                          : "Practice"}
+              {pathname.startsWith("/classrooms")
+                ? i18n.language === "vi"
+                  ? "Lớp học"
+                  : "Classrooms"
+                : pathname.startsWith("/admin/")
+                  ? problemManagementTitle
+                  : pathname.startsWith("/profile") ||
+                      pathname.startsWith("/users/")
+                    ? t("profile:title")
+                    : pathname === "/register"
+                      ? t("account:register")
+                      : pathname === "/login"
+                        ? t("auth.login")
+                        : pathname.startsWith("/submissions")
+                          ? t("submissionHistory:title")
+                          : pathname.startsWith("/problems/")
+                            ? "Problem"
+                            : "Practice"}
             </strong>
           </div>
 

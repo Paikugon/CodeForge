@@ -765,6 +765,67 @@ class ProblemAuthoringApiTests {
         return Map.of("input", "999 1\n", "expectedOutput", "1000\n");
     }
     private String casesPath(long id) { return "/api/problems/" + id + "/test-cases"; }
+    private HttpResponse<String> upload(String path, String token, String manifestName, boolean includeOutput)
+            throws Exception {
+        String part = "--cf-boundary\r\nContent-Disposition: form-data; name=\"files\"; filename=\"";
+        StringBuilder body = new StringBuilder(part).append("sum.in\"\r\n\r\n1 2\r\n");
+        if (includeOutput) body.append(part).append("sum.out\"\r\n\r\n3\r\n");
+        if (manifestName != null) {
+            var entry = Map.of("name", manifestName, "isSample", false, "orderIndex", 0);
+            body.append("--cf-boundary\r\nContent-Disposition: form-data; name=\"manifest\"\r\n")
+                    .append("Content-Type: application/json\r\n\r\n")
+                    .append(mapper.writeValueAsString(Map.of("testCases", List.of(entry)))).append("\r\n");
+        }
+        body.append("--cf-boundary--\r\n");
+        var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+                .header("Authorization", "Bearer " + token)
+                .header("Content-Type", "multipart/form-data; boundary=cf-boundary")
+                .POST(HttpRequest.BodyPublishers.ofString(body.toString())).build();
+        return client.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    @Test
+    void previewIsReadOnlyAndImportedCasesCanBeInspectedAndUpdated() throws Exception {
+        var draft = send("POST", "/api/problems", problemPayload(), memberToken);
+        assertEquals(201, draft.statusCode(), draft.body());
+        long id = mapper.readTree(draft.body()).get("id").asLong();
+        String path = casesPath(id);
+        var preview = upload(path + "/import/preview", memberToken, null, true);
+        assertEquals(200, preview.statusCode(), preview.body());
+        assertEquals("sum", mapper.readTree(preview.body()).at("/testCases/0/name").asString());
+        assertEquals(0, testCases.countByProblemId(id));
+
+        var imported = upload(path + "/import", memberToken, "sum", true);
+        assertEquals(201, imported.statusCode(), imported.body());
+        assertEquals(1, mapper.readTree(imported.body()).get("createdCount").asInt());
+        var page = send("GET", path + "/summaries?size=1", null, memberToken);
+        assertEquals(200, page.statusCode(), page.body());
+        var summary = mapper.readTree(page.body()).at("/content/0");
+        assertFalse(summary.has("input"));
+        assertFalse(summary.get("isSample").asBoolean());
+        long caseId = summary.get("id").asLong();
+        var update = Map.of("ids", List.of(caseId), "isSample", true);
+        assertEquals(204, send("PATCH", path + "/batch", update, memberToken).statusCode());
+        var detail = send("GET", path + "/" + caseId, null, memberToken);
+        assertEquals(200, detail.statusCode(), detail.body());
+        var saved = mapper.readTree(detail.body());
+        assertEquals("1 2", saved.get("input").asString());
+        assertEquals("3", saved.get("expectedOutput").asString());
+        assertTrue(saved.get("isSample").asBoolean());
+    }
+
+    @Test
+    void rejectsIncompleteUnauthorizedAndMismatchedImportsWithoutWriting() throws Exception {
+        var draft = send("POST", "/api/problems", problemPayload(), memberToken);
+        long id = mapper.readTree(draft.body()).get("id").asLong();
+        String path = casesPath(id) + "/import";
+        String other = token("outsider", "USER");
+        assertEquals(403, upload(path, other, "sum", true).statusCode());
+        assertEquals(400, upload(path + "/preview", memberToken, null, false).statusCode());
+        assertEquals(400, upload(path, memberToken, "missing", true).statusCode());
+        assertEquals(0, testCases.countByProblemId(id));
+    }
+
 
     private String token(String username, String role) {
         jdbc.update("insert into users(username,email,password_hash,role,enabled,must_change_password,token_version,created_at,updated_at) values (?,?,?,?,true,false,0,current_timestamp,current_timestamp)",

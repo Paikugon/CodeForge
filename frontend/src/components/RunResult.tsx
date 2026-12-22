@@ -19,13 +19,16 @@ function summarizeCompilerOutput(log: string) {
     return {
       location: `${fileName}:${position}`,
       message,
-      snippet: excerpt.slice(0, snippetEnd < 0 ? excerpt.length : snippetEnd)
+      snippet: excerpt
+        .slice(0, snippetEnd < 0 ? excerpt.length : snippetEnd)
         .join("\n"),
     };
   }
 
   return {
-    snippet: lines.filter((line) => line.trim()).slice(0, 4)
+    snippet: lines
+      .filter((line) => line.trim())
+      .slice(0, 4)
       .join("\n")
       .replace(/\/judger\/run\/[^/\s]+\//g, ""),
   };
@@ -46,8 +49,7 @@ export default function RunResult({ result }: { result: RunCodeResponse }) {
         </h3>
         {diagnostic?.message && (
           <p>
-            <code>{diagnostic.location}</code>{" "}
-            {diagnostic.message}
+            <code>{diagnostic.location}</code> {diagnostic.message}
           </p>
         )}
         {diagnostic?.snippet && <pre>{diagnostic.snippet}</pre>}

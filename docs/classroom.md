@@ -27,7 +27,7 @@ Ví dụ lớp công khai có xét duyệt
 
 - `GET /api/classrooms?search=C&page=0&size=20` tìm lớp công khai đang hoạt động theo tên.
 - `GET /me` trả các lớp đang tham gia, gồm lớp đã lưu trữ.
-- `GET /{id}` trả thông tin lớp. Lớp `UNLISTED` truy cập được qua đường dẫn.
+- `GET /{id}` trả thông tin lớp và `myRole` của người xem (null nếu chưa là thành viên). Lớp `UNLISTED` truy cập được qua đường dẫn.
 - `PUT /{id}` cập nhật thông tin. Giáo viên được sửa tên, mô tả và `coverUrl`. Chỉ chủ lớp được đổi chính sách. Khi chủ lớp gửi PUT, bỏ trống `capacity` sẽ bỏ giới hạn. Sức chứa tính cả chủ lớp và giáo viên.
 
 ## Tham gia

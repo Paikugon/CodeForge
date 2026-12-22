@@ -178,7 +178,9 @@ export default function ProblemDetailPage() {
             </div>
 
             <div
-              className={hasCompileError ? "run-content run-content-ce" : "run-content"}
+              className={
+                hasCompileError ? "run-content run-content-ce" : "run-content"
+              }
             >
               {!hasCompileError && customInput}
 

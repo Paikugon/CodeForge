@@ -76,9 +76,14 @@ export function safeAccountReturnTo(
 ): string {
   if (typeof value !== "string") return fallback;
   const path = value.split(/[?#]/)[0];
-  return ["/problems", "/submissions", "/profile", "/users", "/admin"].some(
-    (root) => path === root || path.startsWith(`${root}/`),
-  )
+  return [
+    "/classrooms",
+    "/problems",
+    "/submissions",
+    "/profile",
+    "/users",
+    "/admin",
+  ].some((root) => path === root || path.startsWith(`${root}/`))
     ? value
     : fallback;
 }

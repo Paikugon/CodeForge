@@ -7,6 +7,8 @@ import com.codeforge.backend.assignment.service.AssignmentService;
 import com.codeforge.backend.common.pagination.PaginationValidator;
 import com.codeforge.backend.problem.dto.ProblemResponse;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import java.time.OffsetDateTime;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
@@ -72,10 +74,13 @@ public class AssignmentController {
         service.close(id, user(jwt));
     }
 
+    public record ReopenRequest(@NotNull OffsetDateTime deadline) {}
+
     @PostMapping("/assignments/{id}/reopen")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void reopen(@PathVariable long id, @AuthenticationPrincipal Jwt jwt) {
-        service.reopen(id, user(jwt));
+    public void reopen(@PathVariable long id, @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody(required = false) ReopenRequest request) {
+        service.reopen(id, user(jwt), request == null ? null : request.deadline());
     }
 
     @PostMapping("/assignments/{id}/archive")

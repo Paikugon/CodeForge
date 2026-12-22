@@ -192,14 +192,21 @@ public class AssignmentService {
         a.close();
     }
 
-    public void reopen(long id, long user) {
+    public void reopen(long id, long user, OffsetDateTime deadline) {
         Assignment a = access.forUpdate(id, user);
         var now = OffsetDateTime.now();
         if (a.statusAt(now) != CLOSED) throw conflict();
         checkRecipients(a.getClassroomId(), a.getAudience(), a.getRecipients());
         checkProblems(currentProblems(id), a.getClassroomId());
-        a.reopen();
-        if (a.statusAt(now) == CLOSED) throw conflict();
+        if (deadline != null) {
+            var end = a.getClosesAt() != null ? a.getClosesAt() : a.getDueAt();
+            if (!deadline.isAfter(now) || end == null || end.isAfter(now)
+                    || (a.isAllowLate() && a.getClosesAt() == null)) {
+                throw new IllegalArgumentException("CODE_ASSIGNMENT_INVALID_SCHEDULE");
+            }
+        }
+        a.reopen(deadline);
+        if (a.statusAt(now) == CLOSED) throw new ResponseStatusException(CONFLICT, "CODE_ASSIGNMENT_DEADLINE_REQUIRED");
     }
 
     public void archive(long id, long user) {
