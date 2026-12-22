@@ -203,7 +203,14 @@ export default function TestCaseEditor({
     >
       <div className="admin-dialog-heading">
         <h2 ref={headingRef} id={titleId} tabIndex={-1}>
-          {t(caseId === undefined ? "addCase" : readOnly ? "revision.viewCase" : "editCase", { id: caseId })}
+          {t(
+            caseId === undefined
+              ? "addCase"
+              : readOnly
+                ? "revision.viewCase"
+                : "editCase",
+            { id: caseId },
+          )}
         </h2>
         <button
           type="button"
