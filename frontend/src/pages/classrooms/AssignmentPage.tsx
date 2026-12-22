@@ -49,7 +49,10 @@ export function AssignmentPage({ room, id }: { room: Classroom; id: string }) {
   const navigate = useNavigate();
   const home = classroomsPath + "/" + room.id;
   const [tab, setTab] = useState("work");
-  const [selected, select] = useState<number>();
+  const [choice, select] = useState<number>();
+  const selected = task?.problems?.some((p) => p.problemId === choice)
+    ? choice
+    : task?.problems?.[0]?.problemId;
   const { user } = useAuth();
   const a = useClassroomAction();
   const remove = useClassroomAction(() => navigate(home));
