@@ -316,3 +316,91 @@
     flex-basis: 100%;
   }
 }
+
+.cr-board {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--white);
+  font-variant-numeric: tabular-nums;
+}
+.cr-board table {
+  width: 100%;
+  table-layout: auto;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.cr-board :is(th, td) {
+  padding: 13px 16px;
+  text-align: center;
+  white-space: nowrap;
+  font-size: 14px;
+  border-bottom: 1px solid var(--border);
+}
+.cr-board thead th {
+  background: color-mix(in srgb, var(--border) 30%, var(--white));
+  font-size: 13px;
+}
+.cr-board .participant {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  text-align: left;
+  max-width: 160px;
+  border-right: 1px solid var(--border);
+}
+.cr-board tbody th { background: var(--white); }
+.cr-board tbody tr:last-child > * { border-bottom: 0; }
+.cr-board tbody :is(.current, tr:hover) > :is(th, td:not([class])) {
+  background: var(--orange-soft);
+}
+.cr-board small {
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.cr-board thead small {
+  margin-inline: auto;
+  max-width: 145px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cr-board .total { color: var(--orange-dark); font-size: 17px; }
+.cr-board .place {
+  display: inline-grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  border-radius: 50%;
+}
+.cr-board [data-rank="1"] { background: #ffedac; color: #855300; }
+.cr-board [data-rank="2"] { background: #e4eaf2; color: #465570; }
+.cr-board [data-rank="3"] { background: #ffdfca; color: #904423; }
+.cr-board .ACCEPTED { color: var(--green); background: #22c55e18; }
+.cr-board .ATTEMPTED { color: var(--red, #c13939); background: #ef444414; }
+.cr-board .JUDGING { color: var(--orange-dark); background: var(--orange-soft); }
+.cr-board .NOT_SUBMITTED, .cr-board .SYSTEM_ERROR { color: var(--muted); }
+.cr-board .PARTIAL { color: var(--orange-dark); background: var(--orange-soft); }
+.cr-board .unassigned {
+  color: var(--muted);
+  background: repeating-linear-gradient(135deg, transparent 0 5px, #80808012 5px 7px);
+}
+.cr .cr-metrics { gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(135px,100%),1fr)); }
+.cr .cr-metrics .cr-box { padding: 14px 16px; gap: 6px; }
+.cr .cr-metrics h2 { font-variant-numeric: tabular-nums; font-size: 24px; }
+.cr .cr-export { align-self: flex-end; }
+
+.cr-board .participant {
+  min-width: 125px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cr-board tbody th.participant {
+  color: inherit;
+  font-weight: 600;
+}
+@media (max-width: 600px) {
+  .cr-board :is(th, td) { padding: 10px 8px; }
+  .cr-board .participant { min-width: 108px; max-width: 125px; }
+}

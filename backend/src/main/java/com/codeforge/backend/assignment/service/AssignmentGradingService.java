@@ -57,7 +57,8 @@ public class AssignmentGradingService {
     }
 
     public Page<AssignmentGrade> grades(long id, long user, Pageable pageable) {
-        return rows(staffAssignment(id, user), pageable);
+        var assignment = staffAssignment(id, user);
+        return pageable.isUnpaged() ? rows(assignment, pageable) : rankedGrades(assignment, pageable);
     }
 
     public AssignmentStatistics statistics(long id, long user) {
@@ -82,17 +83,21 @@ public class AssignmentGradingService {
         };
         if (!visible) throw denied();
 
+        return rankedGrades(a, pageable).map(row -> new LeaderboardEntry(row.rank(), row.userId(),
+                row.username(), row.points(), row.maxPoints(), row.solved()));
+    }
+
+    private Page<AssignmentGrade> rankedGrades(Assignment a, Pageable pageable) {
         var ranked = rows(a, Pageable.unpaged()).stream()
                 .sorted(Comparator.comparingLong(AssignmentGrade::points).reversed()
                         .thenComparingLong(AssignmentGrade::userId)).toList();
-        List<LeaderboardEntry> entries = new ArrayList<>();
+        List<AssignmentGrade> entries = new ArrayList<>();
         int rank = 0;
         for (int i = 0; i < ranked.size(); i++) {
             var row = ranked.get(i);
             if (i == 0 || row.points() != ranked.get(i - 1).points()) rank = i + 1;
             if (i >= pageable.getOffset() && entries.size() < pageable.getPageSize()) {
-                entries.add(new LeaderboardEntry(rank, row.userId(), row.username(), row.points(),
-                        row.maxPoints(), row.solved()));
+                entries.add(row.withRank(rank));
             }
         }
         return new PageImpl<>(entries, pageable, ranked.size());

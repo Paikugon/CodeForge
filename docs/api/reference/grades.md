@@ -22,7 +22,7 @@ Mỗi đề được trọn điểm một lần khi có kết quả COMPLETED v�
 
 | Kiểu | Các trường |
 |---|---|
-| `AssignmentGrade` | `assignmentId`, `userId`, `username`, `points`, `maxPoints`, `solved`, `problemCount`, `submissions`, `completed`, `problems` |
+| `AssignmentGrade` | `rank` (chỉ có giá trị ở bảng điểm bài tập), `assignmentId`, `userId`, `username`, `points`, `maxPoints`, `solved`, `problemCount`, `submissions`, `completed`, `problems` |
 | `AssignmentStatistics` | `assignmentId`, `students`, `completed`, `notSubmitted`, `submissions`, `maxPoints`, `averagePoints`, `problems` |
 | `LeaderboardEntry` | `rank`, `userId`, `username`, `points`, `maxPoints`, `solved` |
 | `ClassroomGrade` | `userId`, `username`, `points`, `maxPoints`, `completed`, `assigned`, `submissions`, `assignments` |
@@ -30,3 +30,5 @@ Mỗi đề được trọn điểm một lần khi có kết quả COMPLETED v�
 | `ProblemGrade` | `assignmentProblemId`, `problemId`, `title`, `maxPoints`, `points`, `status`, `submissions`, `usedAttempts`, `pending`, `systemErrors`, `accepted`, `lateSubmissions`, `acceptedLate` |
 | `ProblemStatistics` | `problemId`, `title`, `maxPoints`, `solved`, `notSubmitted`, `submissions`, `lateSubmissions`, `pending`, `systemErrors`, `judged`, `accepted`, `acceptanceRate` |
 | `AssignmentScore` | `assignmentId`, `title`, `points`, `maxPoints`, `completed`, `submissions` |
+
+Bảng điểm bài tập và bảng xếp hạng sắp theo tổng điểm giảm dần trước khi phân trang. Học viên bằng điểm đồng hạng, sắp theo ID tăng dần.

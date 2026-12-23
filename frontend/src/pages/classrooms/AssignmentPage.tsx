@@ -13,11 +13,8 @@ import {
 } from "../../utils/classroom";
 import { AssignmentForm } from "../../components/classrooms/AssignmentForm";
 import { AssignmentProblem } from "../../components/classrooms/AssignmentWorkspace";
-import {
-  Progress,
-  Ranking,
-  ClassroomGrades,
-} from "../../components/classrooms/ClassroomGrades";
+import { Progress } from "../../components/classrooms/Scoreboard";
+import { ClassroomGrades } from "../../components/classrooms/ClassroomGrades";
 import { ClassroomHistory } from "../../components/classrooms/ClassroomHistory";
 import {
   useClassroomQuery,
@@ -208,10 +205,10 @@ export function AssignmentPage({ room, id }: { room: Classroom; id: string }) {
                 {Object.entries({
                   work: t("assignment.problems"),
                   history: t("assignment.submissions"),
-                  grades: student
-                    ? t("assignment.progress")
-                    : t("assignment.grades"),
-                  ...(rank ? { ranking: t("assignment.leaderboard") } : {}),
+                  grades:
+                    student && !rank
+                      ? t("assignment.progress")
+                      : t("grades.board"),
                 }).map(([k, v]) => (
                   <button
                     key={k}
@@ -268,11 +265,10 @@ export function AssignmentPage({ room, id }: { room: Classroom; id: string }) {
               )}
               {tab === "grades" &&
                 (student ? (
-                  <Progress path={path} />
+                  <Progress path={path} rank={rank} />
                 ) : (
                   <ClassroomGrades path={path} task />
                 ))}
-              {tab === "ranking" && rank && <Ranking path={path} />}
             </>
           )}
         </>

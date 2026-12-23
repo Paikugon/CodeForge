@@ -54,6 +54,7 @@ export type Score = {
   maxPoints: number;
   status?: string;
   usedAttempts?: number;
+  acceptedLate?: boolean;
 };
 
 export type ClassroomGrade = {
@@ -63,9 +64,24 @@ export type ClassroomGrade = {
   maxPoints: number;
   submissions: number;
   problems?: Score[];
-  assignments?: Score[];
+
   rank?: number;
   solved: number;
+};
+
+export type ClassGradeRow = Pick<
+  ClassroomGrade,
+  "userId" | "username" | "points" | "maxPoints" | "submissions"
+> & {
+  completed: number;
+  assignments: {
+    assignmentId: number;
+    title: string;
+    points: number;
+    maxPoints: number;
+    completed: boolean;
+    submissions: number;
+  }[];
 };
 
 export type ClassroomStatistics = {

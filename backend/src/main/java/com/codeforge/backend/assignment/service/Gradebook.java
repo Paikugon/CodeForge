@@ -59,7 +59,7 @@ final class Gradebook {
             submissions += grade.submissions();
         }
         return new AssignmentGrade(id, student.getUserId(), student.getUsername(), points, max, solved, grades.size(),
-                submissions, !grades.isEmpty() && solved == grades.size(), grades);
+                submissions, !grades.isEmpty() && solved == grades.size(), grades, null);
     }
 
     ClassroomGrade classroomGrade(List<Assignment> assignments, Student student) {

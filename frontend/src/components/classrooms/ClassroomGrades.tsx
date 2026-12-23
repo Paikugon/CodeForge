@@ -1,65 +1,11 @@
+import { Scoreboard, ClassStandings } from "./Scoreboard";
 import { useTranslation } from "react-i18next";
 import { useMutation } from "@tanstack/react-query";
-import type {
-  ClassroomGrade,
-  ClassroomStatistics,
-} from "../../types/classroom";
+import type { ClassroomStatistics } from "../../types/classroom";
 import { getGradeCsv } from "../../api/classrooms";
 import { useClassroomQuery } from "./useClassroom";
-import { ClassroomList, ClassroomLoading } from "./ClassroomUi";
+import { ClassroomLoading } from "./ClassroomUi";
 import { ClassroomError } from "./ClassroomError";
-
-function Scores({ grade: g }: { grade: ClassroomGrade }) {
-  const { t } = useTranslation("classroom");
-  return (
-    <>
-      {(g.problems || g.assignments)?.map((s, i) => (
-        <div key={i} className="cr-line">
-          <span className="grow">{s.title}</span>
-          {s.status && (
-            <small>
-              {t(`labels.${s.status}`, { defaultValue: s.status })} ·{" "}
-              {s.usedAttempts} {t("grades.attempts")}
-            </small>
-          )}
-          <strong>
-            {s.points}/{s.maxPoints}
-          </strong>
-        </div>
-      ))}
-    </>
-  );
-}
-
-export function Progress({ path }: { path: string }) {
-  const q = useClassroomQuery<ClassroomGrade>(path + "/progress/me");
-  return q.data ? (
-    <div className="cr-box">
-      <h2>
-        {q.data.points}/{q.data.maxPoints}
-      </h2>
-      <Scores grade={q.data} />
-    </div>
-  ) : (
-    <ClassroomLoading error={q.error} />
-  );
-}
-
-export function Ranking({ path }: { path: string }) {
-  const { t } = useTranslation("classroom");
-  return (
-    <ClassroomList<ClassroomGrade> path={path + "/leaderboard"}>
-      {(g) => (
-        <div className="cr-line" key={g.userId}>
-          <strong className="grow">
-            #{g.rank} · {g.username}
-          </strong>
-          {g.solved} {t("grades.solved")} · {g.points}/{g.maxPoints}
-        </div>
-      )}
-    </ClassroomList>
-  );
-}
 
 export function ClassroomGrades({
   path,
@@ -85,7 +31,7 @@ export function ClassroomGrades({
     <>
       {s ? (
         <>
-          <div className="cr-fields">
+          <div className="cr-fields cr-metrics">
             {[
               [t("grades.students"), s.students],
               [t("grades.completed"), s.completed],
@@ -104,20 +50,29 @@ export function ClassroomGrades({
               </div>
             ))}
           </div>
-          {s.problems?.map((p) => (
-            <div className="cr-line" key={p.problemId}>
-              <strong className="grow">{p.title}</strong>
-              {p.solved} {t("grades.solvedLabel")} · AC{" "}
-              {p.acceptanceRate == null ? "—" : p.acceptanceRate + "%"}
-            </div>
-          ))}
+          {s.problems?.length ? (
+            <details>
+              <summary>{t("assignment.problems")}</summary>
+              {s.problems.map((p) => (
+                <div className="cr-line" key={p.problemId}>
+                  <strong className="grow">{p.title}</strong>
+                  {p.solved} {t("grades.solvedLabel")} · AC{" "}
+                  {p.acceptanceRate == null ? "—" : p.acceptanceRate + "%"}
+                </div>
+              ))}
+            </details>
+          ) : null}
         </>
       ) : (
         <ClassroomLoading error={q.error} />
       )}
       {task && (
         <>
-          <button disabled={csv.isPending} onClick={() => csv.mutate()}>
+          <button
+            className="cr-export"
+            disabled={csv.isPending}
+            onClick={() => csv.mutate()}
+          >
             {t("grades.downloadCsv")}
           </button>
           {csv.error && (
@@ -127,17 +82,11 @@ export function ClassroomGrades({
           )}
         </>
       )}
-      <ClassroomList<ClassroomGrade> path={path + "/grades"}>
-        {(g) => (
-          <details key={g.userId}>
-            <summary>
-              {g.username} · {g.points}/{g.maxPoints} · {g.submissions}{" "}
-              {t("grades.submissionsLabel")}
-            </summary>
-            <Scores grade={g} />
-          </details>
-        )}
-      </ClassroomList>
+      {task ? (
+        <Scoreboard path={path} />
+      ) : (
+        <ClassStandings key={path} path={path} />
+      )}
     </>
   );
 }

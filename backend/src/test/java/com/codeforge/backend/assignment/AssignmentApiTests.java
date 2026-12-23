@@ -620,12 +620,18 @@ class AssignmentApiTests {
         var late = publish(input);
         call(200, "GET", late + "/leaderboard", null, learner);
         call(200, "PUT", classroom, Map.of("name", "Algorithms", "leaderboard", "ALWAYS"), owner);
+        assertEquals(1, call(200, "GET", path + "/grades?page=1&size=1", null, owner)
+                .at("/content/0/rank").asInt());
         var tied = call(200, "GET", board + "?page=1&size=1", null, learner);
         assertEquals(1, tied.at("/content/0/rank").asInt());
         submit(path, publicId, other, "AC");
         var ranked = call(200, "GET", board, null, learner);
         assertEquals(otherId, ranked.at("/content/0/userId").asLong());
         assertEquals(2, ranked.at("/content/1/rank").asInt());
+        var grades = call(200, "GET", path + "/grades", null, owner);
+        assertEquals(otherId, grades.at("/content/0/userId").asLong());
+        assertEquals("ACCEPTED", grades.at("/content/0/problems/1/status").asString());
+        assertEquals(2, grades.at("/content/1/rank").asInt());
         assertFalse(ranked.at("/content/0").has("problems"));
         input.put("audience", "SELECTED_MEMBERS");
         input.put("recipientIds", List.of(learnerId));

@@ -58,7 +58,7 @@ export function ClassroomDetailPage({
     members: t("detail.members"),
     history: t("detail.submissions"),
   };
-  if (staff) tabs.grades = t("detail.grades");
+  if (staff) tabs.grades = t("grades.board");
   if (isClassroomManager(r)) tabs.bank = t("detail.problems");
   if (canEditClassroom(r)) {
     tabs.requests = t("detail.requests");
