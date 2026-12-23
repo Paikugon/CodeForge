@@ -98,6 +98,7 @@ export default function AppLayout() {
           </NavLink>
           <NavLink
             to="/classrooms"
+            onClick={() => setMenuOpen(false)}
             className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}
           >
             <GraduationCap size={19} />
@@ -200,6 +201,16 @@ export default function AppLayout() {
           </div>
 
           <div className="header-actions">
+            {hasToken && !pathname.startsWith("/classrooms") && (
+              <Link
+                to="/classrooms"
+                className="icon-button classroom-shortcut"
+                aria-label={t("classroom:common.classrooms")}
+                title={t("classroom:common.classrooms")}
+              >
+                <GraduationCap size={19} />
+              </Link>
+            )}
             <button
               type="button"
               className="icon-button theme-toggle"
