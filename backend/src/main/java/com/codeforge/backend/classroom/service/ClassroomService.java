@@ -186,9 +186,15 @@ public class ClassroomService {
         access.active(id);
         access.manager(id, user);
         Long target = input.targetUserId();
+        if (input.targetEmail() != null) {
+            target = users.findByEmail(input.targetEmail()).filter(User::isEnabled).map(User::getId)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                            "CODE_CLASSROOM_RECIPIENT_NOT_FOUND"));
+        } else if (target != null && !enabled(target)) {
+            throw missing();
+        }
         Integer limit = input.maxUses();
         if (target != null) {
-            if (!enabled(target)) throw missing();
             checkApplicant(id, target);
             limit = 1;
         }

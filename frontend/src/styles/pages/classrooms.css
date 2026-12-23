@@ -404,3 +404,17 @@
   .cr-board :is(th, td) { padding: 10px 8px; }
   .cr-board .participant { min-width: 108px; max-width: 125px; }
 }
+
+.cr .cr-invite-link {
+  flex: 1 1 360px;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+}
+.cr .cr-invite-link input {
+  flex-basis: 200px;
+  font-family: monospace;
+}
+.cr-invite-link [role="status"]:empty {
+  display: none;
+}

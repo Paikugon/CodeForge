@@ -2,7 +2,7 @@
 
 [Mục lục và quy ước](../README.md)
 
-`target` là ID người dùng, `key` là ID lời mời, `request` là ID yêu cầu. Khi tạo mã có thể gửi `targetUserId` cho một người hoặc dùng `maxUses` và `expiresAt` cho mã chung. Dùng giá trị `code` trong phản hồi để xem trước và tham gia.
+`target` là ID người dùng, `key` là ID lời mời, `request` là ID yêu cầu. Mời trực tiếp bằng `targetEmail` của tài khoản đang hoạt động hoặc `targetUserId`, chỉ dùng một trong hai. Lời mời xuất hiện trong CodeForge, chỉ tài khoản đó dùng được một lần. Hệ thống không gửi thư điện tử. Bỏ cả hai trường để tạo mã chung với `maxUses` và `expiresAt` tùy chọn. Dùng giá trị `code` trong phản hồi để xem trước và tham gia.
 
 OPEN trả ACTIVE, APPROVAL_REQUIRED trả PENDING. PRIVATE hoặc INVITE_ONLY cần mã mời. Người mới vào lớp có vai trò STUDENT. Chỉ OWNER được đổi vai trò sang STUDENT, ASSISTANT hoặc TEACHER. Chuyển OWNER qua API riêng. TEACHER chỉ xử lý học viên khi loại, cấm hoặc gỡ cấm. Gỡ cấm chuyển về REMOVED, người dùng cần tham gia lại.
 
@@ -62,11 +62,11 @@ Trường dữ liệu (\* bắt buộc theo DTO) — `role*` (ClassroomRole).
 
 ```json
 {
-  "targetUserId": 23
+  "targetEmail": "student@example.com"
 }
 ```
 
-Trường dữ liệu (\* bắt buộc theo DTO) — `targetUserId` (Long), `expiresAt` (OffsetDateTime), `maxUses` (Integer).
+Trường dữ liệu (\* bắt buộc theo DTO) — `targetEmail` (String), `targetUserId` (Long), `expiresAt` (OffsetDateTime), `maxUses` (Integer).
 
 ### Xem trước lớp qua mã
 

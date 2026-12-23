@@ -33,7 +33,7 @@ Khi thử với hai tài khoản, giữ token giáo viên và học viên riêng
 | Bước | Người thực hiện | Thao tác |
 |---|---|---|
 | 1 | Giáo viên | [Tạo lớp](reference/classrooms.md) và lưu `id` làm `classroomId` |
-| 2 | Chủ lớp | [Tạo lời mời](reference/members.md) với `targetUserId` của học viên |
+| 2 | Chủ lớp | [Tạo lời mời](reference/members.md) với `targetEmail` của học viên |
 | 3 | Học viên | Gửi mã qua `POST /api/classrooms/join-by-code` và kiểm tra `state` là ACTIVE |
 | 4 | Giáo viên | Chọn đề PUBLISHED từ [kho chung](reference/problems.md) hoặc chuẩn bị [đề riêng READY](reference/class-problems.md) |
 | 5 | Giáo viên | [Tạo bài tập](reference/assignments.md) rồi gọi `POST /api/assignments/{id}/publish` |

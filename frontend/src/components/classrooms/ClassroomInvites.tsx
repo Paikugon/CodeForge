@@ -1,15 +1,48 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ClassroomInvite } from "../../types/classroom";
-import { formatDate, toIsoDate } from "../../utils/classroom";
+import { classroomsPath, formatDate, toIsoDate } from "../../utils/classroom";
 import { useClassroomAction } from "./useClassroom";
 import { ClassroomList } from "./ClassroomUi";
 
+function InviteLink({ code }: { code: string }) {
+  const { t } = useTranslation("classroom");
+  const [message, setMessage] = useState("");
+  const link = new URL(classroomsPath + "?tab=join", window.location.origin);
+  link.hash = "invite=" + encodeURIComponent(code);
+  return (
+    <div className="cr-line cr-invite-link">
+      <input
+        className="grow"
+        readOnly
+        aria-label={t("invites.link")}
+        value={link.href}
+        onFocus={(e) => e.currentTarget.select()}
+      />
+      <button
+        type="button"
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(link.href);
+            setMessage(t("invites.copied"));
+          } catch {
+            setMessage(t("invites.manual"));
+          }
+        }}
+      >
+        {t("invites.copy")}
+      </button>
+      <span role="status">{message}</span>
+    </div>
+  );
+}
+
 export function ClassroomInvites({ path }: { path: string }) {
   const { t } = useTranslation("classroom");
-  const [code, setCode] = useState("");
+  const [direct, setDirect] = useState(false);
+  const [created, setCreated] = useState<ClassroomInvite>();
   const a = useClassroomAction<ClassroomInvite | void>((v) =>
-    setCode(v?.code || ""),
+    setCreated(v || undefined),
   );
   const url = path + "/invites";
   return (
@@ -20,35 +53,74 @@ export function ClassroomInvites({ path }: { path: string }) {
           e.preventDefault();
           const d = new FormData(e.currentTarget);
           a.run(url, {
-            targetUserId: Number(d.get("target")) || null,
+            targetEmail: direct ? String(d.get("email") ?? "").trim() : null,
             maxUses: Number(d.get("uses")) || null,
             expiresAt: toIsoDate(String(d.get("expires"))),
           });
         }}
       >
-        <div className="cr-fields">
-          <label>
-            {t("invites.recipientId")}
-            <input
-              type="number"
-              min={1}
-              name="target"
-              placeholder={t("invites.sharedCode")}
-            />
-          </label>
-          <label>
-            {t("invites.useLimit")}
-            <input type="number" min={1} name="uses" placeholder="∞" />
-          </label>
+        <div className="cr-line">
+          {[false, true].map((mode) => (
+            <button
+              key={String(mode)}
+              type="button"
+              disabled={a.busy}
+              aria-pressed={direct === mode}
+              onClick={() => {
+                setDirect(mode);
+                setCreated(undefined);
+                a.reset();
+              }}
+            >
+              {t(mode ? "invites.direct" : "invites.link")}
+            </button>
+          ))}
+        </div>
+        <p>{t(direct ? "invites.emailHint" : "invites.hint")}</p>
+        <div
+          className="cr-fields"
+          onChange={() => {
+            if (!a.busy) {
+              a.reset();
+              setCreated(undefined);
+            }
+          }}
+        >
+          {direct ? (
+            <label>
+              {t("invites.recipientEmail")}
+              <input
+                key="email"
+                type="email"
+                name="email"
+                maxLength={255}
+                placeholder="student@example.com"
+                required
+              />
+            </label>
+          ) : (
+            <label>
+              {t("invites.useLimit")}
+              <input
+                key="uses"
+                type="number"
+                min={1}
+                name="uses"
+                placeholder="∞"
+              />
+            </label>
+          )}
           <label>
             {t("invites.expires")}
             <input type="datetime-local" name="expires" />
           </label>
         </div>
         <button className="primary" disabled={a.busy}>
-          {t("invites.createInvite")}
+          {t(direct ? "invites.send" : "invites.createLink")}
         </button>{" "}
-        <code>{code}</code>
+        {created && !created.targetUserId && (
+          <InviteLink key={created.code} code={created.code} />
+        )}
         {a.feedback}
       </form>
       <ClassroomList<ClassroomInvite> path={url}>
@@ -64,19 +136,23 @@ export function ClassroomInvites({ path }: { path: string }) {
             ) : i.maxUses && i.uses >= i.maxUses ? (
               t("invites.usedUp")
             ) : (
-              <button
-                disabled={a.busy}
-                onClick={() =>
-                  a.run(
-                    url + "/" + i.id,
-                    undefined,
-                    "DELETE",
-                    t("invites.confirmRevokeInvitation"),
-                  )
-                }
-              >
-                {t("invites.revoke")}
-              </button>
+              <>
+                {" "}
+                {!i.targetUserId && <InviteLink code={i.code} />}
+                <button
+                  disabled={a.busy}
+                  onClick={() =>
+                    a.run(
+                      url + "/" + i.id,
+                      undefined,
+                      "DELETE",
+                      t("invites.confirmRevokeInvitation"),
+                    )
+                  }
+                >
+                  {t("invites.revoke")}
+                </button>
+              </>
             )}
           </div>
         )}

@@ -25,7 +25,7 @@ import { useAuth } from "../context/AuthContext";
 import { getSkeletonPageForLocation, PageSkeleton } from "./ui/Skeleton";
 
 export default function AppLayout() {
-  const { pathname, search } = useLocation();
+  const { pathname, search, hash } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
 
   const { theme, toggleTheme } = useTheme();
@@ -239,7 +239,7 @@ export default function AppLayout() {
             ) : (
               <Link
                 to="/login"
-                state={{ from: pathname + search }}
+                state={{ from: pathname + search + hash }}
                 className="button"
               >
                 {t("auth.login")}

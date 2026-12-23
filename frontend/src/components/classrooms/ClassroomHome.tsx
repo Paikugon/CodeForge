@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { Plus, Search, ArrowRight, Users } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import type { Classroom } from "../../types/classroom";
@@ -14,12 +14,26 @@ export function ClassroomHome() {
   const { t } = useTranslation("classroom");
   const { hasToken, user } = useAuth();
   const [params, set] = useSearchParams();
+  const { hash } = useLocation();
+  const invite =
+    params.get("tab") === "join"
+      ? new URLSearchParams(hash.slice(1)).get("invite")
+      : null;
+
   const tab = hasToken ? params.get("tab") || "mine" : "browse";
   const [search, setSearch] = useState("");
   const path =
     tab === "mine"
       ? classroomsPath + "/me"
       : classroomsPath + "?search=" + encodeURIComponent(search);
+  if (invite && !hasToken)
+    return (
+      <div className="cr-box">
+        <h1>{t("invites.link")}</h1>
+        <p>{t("invites.login")}</p>
+        <LoginLink />
+      </div>
+    );
   return (
     <>
       <div className="cr-line">
@@ -72,7 +86,7 @@ export function ClassroomHome() {
       ) : tab === "create" ? (
         <ClassroomForm />
       ) : tab === "join" ? (
-        <JoinClassroom />
+        <JoinClassroom key={invite} initialCode={invite ?? ""} />
       ) : (
         <>
           {tab === "browse" && (

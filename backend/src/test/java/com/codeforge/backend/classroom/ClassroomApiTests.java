@@ -62,6 +62,27 @@ class ClassroomApiTests {
     }
 
     @Test
+    void inviteByEmailIsBoundToTheRegisteredAccount() throws Exception {
+        String path = create("INVITE_ONLY", 10) + "/invites";
+        var email = Map.of("targetEmail", " Student@Example.COM ", "maxUses", 9);
+        call(400, "POST", path, Map.of("targetEmail", " "), owner);
+        call(400, "POST", path, Map.of("targetEmail", "invalid"), owner);
+        call(400, "POST", path, Map.of("targetEmail", "student@example.com", "targetUserId", studentId), owner);
+        call(404, "POST", path, Map.of("targetEmail", "unknown@example.com"), owner);
+        assertEquals(0, call(200, "GET", path, null, owner).get("totalElements").asInt());
+
+        var invite = call(201, "POST", path, email, owner);
+        assertEquals(studentId, invite.get("targetUserId").asLong());
+        assertEquals(1, invite.get("maxUses").asInt());
+        assertFalse(invite.has("targetEmail"));
+        assertEquals(invite.get("id"), call(200, "GET", "/me/invites", null, student).at("/content/0/id"));
+        var code = Map.of("code", invite.get("code").asString());
+        call(403, "POST", "/join-by-code", code, manager);
+        call(200, "POST", "/join-by-code", code, student);
+        call(403, "POST", path, email, student);
+    }
+
+    @Test
     void privateInvitationAndOwnership() throws Exception {
         call(401, "GET", "/me", null, null);
         call(400, "POST", "", Map.of("name", " "), owner);
