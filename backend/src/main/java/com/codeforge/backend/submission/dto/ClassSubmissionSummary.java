@@ -6,4 +6,5 @@ import java.time.OffsetDateTime;
 
 public record ClassSubmissionSummary(long id, long assignmentId, long assignmentProblemId,
         long problemId, long userId, String username, String language, SubmissionStatus status,
-        SubmissionVerdict verdict, boolean late, int attemptNumber, OffsetDateTime createdAt) {}
+        SubmissionVerdict verdict, Integer executionTimeMs, Integer memoryUsedKb,
+        boolean late, int attemptNumber, OffsetDateTime createdAt) {}

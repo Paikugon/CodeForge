@@ -97,7 +97,8 @@ public interface SubmissionRepository
     @Query("""
             select new com.codeforge.backend.submission.dto.ClassSubmissionSummary(
                 s.id, a.id, s.assignmentProblemId, s.problemId, s.userId, u.username,
-                s.language, s.status, s.verdict, s.late, s.attemptNumber, s.createdAt)
+                s.language, s.status, s.verdict, s.executionTimeMs, s.memoryUsedKb,
+                s.late, s.attemptNumber, s.createdAt)
             """ + CLASS_SCOPE + """
             and (:problemId is null or s.problemId = :problemId)
             order by s.id desc

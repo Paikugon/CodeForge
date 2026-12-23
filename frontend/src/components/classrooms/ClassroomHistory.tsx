@@ -1,3 +1,7 @@
+import { HistoryTable, Filters, size } from "../SubmissionHistory";
+import { RefreshCw } from "lucide-react";
+import { SkeletonTable } from "../ui/Skeleton";
+import type { Page } from "../../types/page";
 import { RejudgeButton } from "../RejudgeButton";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -7,15 +11,12 @@ import type {
   Assignment,
   ClassroomSubmission,
 } from "../../types/classroom";
-import {
-  canEditClassroom,
-  classroomsPath,
-  formatDate,
-} from "../../utils/classroom";
+import { canEditClassroom, classroomsPath } from "../../utils/classroom";
 import { useClassroomQuery } from "./useClassroom";
-import { ClassroomList, ClassroomLoading } from "./ClassroomUi";
+import { ClassroomLoading } from "./ClassroomUi";
 
-const judging = (v: Submission) => ["PENDING", "JUDGING"].includes(v.status);
+const judging = (v: Pick<Submission, "status">) =>
+  ["PENDING", "JUDGING"].includes(v.status);
 export function ClassroomHistory({
   room,
   task,
@@ -23,42 +24,85 @@ export function ClassroomHistory({
   room: Classroom;
   task?: Assignment;
 }) {
-  const { t } = useTranslation("classroom");
+  const { t } = useTranslation("submissionHistory");
   const path = classroomsPath + "/" + room.id + "/submissions";
   const [id, setId] = useState<number>();
+
+  const [page, setPage] = useState(0);
+  const [problemId, setProblemId] = useState<number>();
+  const params = new URLSearchParams({
+    page: String(page),
+    size: String(size),
+  });
+  if (task) params.set("assignmentId", String(task.id));
+  if (problemId) params.set("problemId", String(problemId));
+  const query = useClassroomQuery<Page<ClassroomSubmission>>(
+    path + "?" + params,
+    (data) => data.content.some(judging),
+  );
+  function changePage(value: number) {
+    setPage(value);
+    setId(undefined);
+  }
   return (
-    <>
-      {id && (
-        <Result
-          key={id}
-          manager={canEditClassroom(room)}
-          path={path + "/" + id}
-        />
+    <section className="live-submission-history">
+      <div className="history-heading">
+        <div>
+          <h2>{t("title")}</h2>
+          <p>{t("description")}</p>
+        </div>
+        <button
+          type="button"
+          className="button"
+          disabled={query.isFetching}
+          onClick={() => void query.refetch()}
+        >
+          <RefreshCw
+            size={15}
+            className={query.isFetching ? "spin" : undefined}
+          />
+          {t("refresh")}
+        </button>
+      </div>
+      <Filters
+        mine={false}
+        problemId={problemId}
+        onApply={(value) => {
+          setProblemId(value);
+          changePage(0);
+        }}
+      />
+      {query.isPending ? (
+        <SkeletonTable columns={8} rows={6} label={t("loading")} />
+      ) : query.isError ? (
+        <ClassroomLoading error={query.error} />
+      ) : (
+        <>
+          {id && (
+            <Result
+              key={id}
+              manager={canEditClassroom(room)}
+              path={path + "/" + id}
+            />
+          )}
+
+          <HistoryTable
+            data={query.data}
+            page={page}
+            filtered={!!problemId}
+            fetching={query.isFetching}
+            onPageChange={changePage}
+            room={{
+              id: room.id,
+              selected: id,
+              toggle: (value) => setId(value === id ? undefined : value),
+            }}
+          />
+        </>
       )}
-      <ClassroomList<ClassroomSubmission>
-        poll={judging}
-        path={path + (task ? "?assignmentId=" + task.id : "")}
-      >
-        {(v) => (
-          <div key={v.id} className="cr-line">
-            <button onClick={() => setId(v.id === id ? undefined : v.id)}>
-              #{v.id}
-            </button>
-            <strong className="grow">
-              {v.username} · {v.language}
-            </strong>
-            {t("history.assignment")} #{v.assignmentId} · {t("history.problem")}{" "}
-            #{v.problemId} · {t("history.attempt")} {v.attemptNumber}
-            {v.late && t("history.late")}
-            <small>{formatDate(v.createdAt)}</small>
-            <span className="cr-tag">{v.verdict || v.status}</span>
-          </div>
-        )}
-      </ClassroomList>
-    </>
+    </section>
   );
 }
-
 function Result({ path, manager }: { path: string; manager: boolean }) {
   const q = useClassroomQuery<Submission>(path, judging);
   const s = q.data;

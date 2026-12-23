@@ -99,7 +99,20 @@ export type ClassroomStatistics = {
   }[];
 };
 
-export type ClassroomSubmission = Submission & {
+export type ClassroomSubmission = Pick<
+  Submission,
+  | "id"
+  | "userId"
+  | "username"
+  | "problemId"
+  | "language"
+  | "status"
+  | "verdict"
+  | "executionTimeMs"
+  | "memoryUsedKb"
+  | "createdAt"
+> & {
+  assignmentProblemId: number;
   late: boolean;
   attemptNumber: number;
   assignmentId: number;

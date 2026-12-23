@@ -297,3 +297,16 @@ html[data-theme="dark"] .live-submission-history .history-filter-error {
     animation: none;
   }
 }
+
+.live-submission-history button.history-id {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.live-submission-history .history-context {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  white-space: nowrap;
+}
