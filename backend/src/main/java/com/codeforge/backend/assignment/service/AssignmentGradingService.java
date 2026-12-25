@@ -89,8 +89,8 @@ public class AssignmentGradingService {
 
     private Page<AssignmentGrade> rankedGrades(Assignment a, Pageable pageable) {
         var ranked = rows(a, Pageable.unpaged()).stream()
-                .sorted(Comparator.comparingLong(AssignmentGrade::points).reversed()
-                        .thenComparingLong(AssignmentGrade::userId)).toList();
+                .sorted(Comparator.comparingLong((AssignmentGrade grade) -> grade.points()).reversed()
+                        .thenComparingLong(grade -> grade.userId())).toList();
         List<AssignmentGrade> entries = new ArrayList<>();
         int rank = 0;
         for (int i = 0; i < ranked.size(); i++) {
@@ -105,7 +105,7 @@ public class AssignmentGradingService {
 
     private Page<ClassroomGrade> classroomRows(long room, List<Assignment> assignments, Pageable pageable) {
         var roster = grades.students(room, null, null, pageable);
-        var book = new Gradebook(grades, assignments.stream().map(Assignment::getId).toList(), roster.getContent());
+        var book = new Gradebook(grades, assignments.stream().map(assignment -> assignment.getId()).toList(), roster.getContent());
         return roster.map(student -> book.classroomGrade(assignments, student));
     }
 

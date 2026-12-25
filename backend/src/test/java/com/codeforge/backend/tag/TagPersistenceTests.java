@@ -49,9 +49,9 @@ class TagPersistenceTests {
         Problem firstReloaded = entityManager.find(Problem.class, first.getId());
         Problem secondReloaded = entityManager.find(Problem.class, second.getId());
         assertEquals(Set.of(arrays.getId(), sorting.getId()), firstReloaded.getTags().stream()
-                .map(Tag::getId).collect(Collectors.toSet()));
+                .map(tag -> tag.getId()).collect(Collectors.toSet()));
         assertEquals(Set.of(arrays.getId()), secondReloaded.getTags().stream()
-                .map(Tag::getId).collect(Collectors.toSet()));
+                .map(tag -> tag.getId()).collect(Collectors.toSet()));
         assertEquals(3L, ((Number) entityManager.createNativeQuery(
                 "select count(*) from problem_tags").getSingleResult()).longValue());
     }

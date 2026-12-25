@@ -164,7 +164,7 @@ public class AssignmentService {
 
     private void checkProblems(List<AssignmentProblemRequest> items, long classroomId) {
         if (items.isEmpty()) return;
-        var ids = items.stream().map(AssignmentProblemRequest::problemId).distinct().sorted().toList();
+        var ids = items.stream().map(item -> item.problemId()).distinct().sorted().toList();
         if (ids.size() != items.size()) throw new IllegalArgumentException("CODE_ASSIGNMENT_DUPLICATE_PROBLEM");
         var selected = problems.findSelectedForUpdate(ids);
         if (selected.size() != ids.size() || selected.stream().anyMatch(p ->

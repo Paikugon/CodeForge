@@ -487,7 +487,7 @@ class AssignmentApiTests {
     @Test
     void concurrentSubmissionsCannotBothTakeTheLastAttempt() throws Exception {
         var results = submitTogether(1);
-        assertEquals(List.of(201, 409), results.stream().map(HttpResponse::statusCode).sorted().toList());
+        assertEquals(List.of(201, 409), results.stream().map(response -> response.statusCode()).sorted().toList());
         var rejected = results.stream().filter(r -> r.statusCode() == 409).findFirst().orElseThrow();
         assertEquals("CODE_ASSIGNMENT_ATTEMPTS_EXHAUSTED", mapper.readTree(rejected.body()).get("message").asString());
         assertEquals(1, submissions.count());

@@ -305,18 +305,18 @@ public class ProblemService {
         }
 
         List<Long> problemIds = page.getContent().stream()
-                .map(ProblemListResponse::id)
+                .map(summary -> summary.id())
                 .toList();
         Map<Long, List<TagResponse>> tagsByProblemId = problemRepository
                 .findAllWithTagsByIdIn(problemIds)
                 .stream()
                 .collect(Collectors.toMap(
-                        Problem::getId,
+                        problem -> problem.getId(),
                         problem -> problem.getTags().stream().map(TagResponse::from).toList()));
         Map<Long, ProblemSubmissionStats> statsByProblemId = submissionRepository
                 .findProblemSubmissionStats(problemIds)
                 .stream()
-                .collect(Collectors.toMap(ProblemSubmissionStats::problemId, Function.identity()));
+                .collect(Collectors.toMap(stats -> stats.problemId(), Function.identity()));
 
         return page.map(problem -> problem
                 .withTags(tagsByProblemId.getOrDefault(problem.id(), List.of()))

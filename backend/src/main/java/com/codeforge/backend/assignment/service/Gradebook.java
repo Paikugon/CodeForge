@@ -25,9 +25,9 @@ final class Gradebook {
 
     Gradebook(GradeRepository repository, Collection<Long> assignments, List<Student> students) {
         items = assignments.isEmpty() ? Map.of() : repository.items(assignments).stream()
-                .collect(Collectors.groupingBy(Item::getAssignmentId));
+                .collect(Collectors.groupingBy(item -> item.getAssignmentId()));
         if (!items.isEmpty() && !students.isEmpty()) {
-            var ids = students.stream().map(Student::getUserId).toList();
+            var ids = students.stream().map(student -> student.getUserId()).toList();
             for (Results r : repository.results(assignments, ids)) {
                 results.put(new Key(r.getUserId(), r.getLinkId()), r);
             }
@@ -106,11 +106,11 @@ final class Gradebook {
             breakdown.add(new ProblemStatistics(item.getProblemId(), item.getTitle(), item.getPoints(),
                     solved, missing, total, late, pending, errors, judged, accepted, percentage(accepted, judged)));
         }
-        var average = grades.isEmpty() ? null : BigDecimal.valueOf(grades.stream().mapToLong(AssignmentGrade::points).sum())
+        var average = grades.isEmpty() ? null : BigDecimal.valueOf(grades.stream().mapToLong(grade -> grade.points()).sum())
                 .divide(BigDecimal.valueOf(grades.size()), 2, RoundingMode.HALF_UP);
-        return new AssignmentStatistics(id, grades.size(), grades.stream().filter(AssignmentGrade::completed).count(),
+        return new AssignmentStatistics(id, grades.size(), grades.stream().filter(grade -> grade.completed()).count(),
                 grades.stream().filter(r -> r.submissions() == 0).count(),
-                grades.stream().mapToLong(AssignmentGrade::submissions).sum(),
-                problems.stream().mapToLong(Item::getPoints).sum(), average, breakdown);
+                grades.stream().mapToLong(grade -> grade.submissions()).sum(),
+                problems.stream().mapToLong(item -> item.getPoints()).sum(), average, breakdown);
     }
 }

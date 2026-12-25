@@ -105,7 +105,7 @@ public class UserService {
                 && (nextRole != UserRole.ADMIN || !nextEnabled);
 
         long activeAdminCount = admins.stream()
-                .filter(User::isEnabled)
+                .filter(account -> account.isEnabled())
                 .count();
 
         if (removesActiveAdmin && activeAdminCount <= 1) {

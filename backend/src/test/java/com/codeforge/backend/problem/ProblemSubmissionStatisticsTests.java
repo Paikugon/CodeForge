@@ -113,7 +113,7 @@ class ProblemSubmissionStatisticsTests {
         assertEquals(3, page.getTotalElements());
         assertEquals(2, page.getTotalPages());
         assertEquals(List.of(first.getId(), second.getId()),
-                page.getContent().stream().map(ProblemListResponse::id).toList());
+                page.getContent().stream().map(summary -> summary.id()).toList());
         assertEquals(1, page.getContent().getFirst().acceptedSubmissionCount());
         assertEquals(3, page.getContent().getFirst().judgedSubmissionCount());
         assertEquals(new BigDecimal("33.33"), page.getContent().getFirst().acceptanceRate());

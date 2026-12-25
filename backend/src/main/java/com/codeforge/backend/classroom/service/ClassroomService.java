@@ -23,7 +23,6 @@ import com.codeforge.backend.classroom.repository.ClassroomInviteRepository;
 import com.codeforge.backend.classroom.repository.ClassroomJoinRequestRepository;
 import com.codeforge.backend.classroom.repository.ClassroomMemberRepository;
 import com.codeforge.backend.classroom.repository.ClassroomRepository;
-import com.codeforge.backend.user.model.User;
 import com.codeforge.backend.user.repository.UserRepository;
 import java.time.OffsetDateTime;
 import java.util.Objects;
@@ -69,7 +68,7 @@ public class ClassroomService {
     }
 
     private boolean enabled(long user) {
-        return users.findById(user).map(User::isEnabled).orElse(false);
+        return users.findById(user).map(account -> account.isEnabled()).orElse(false);
     }
 
     public Classroom create(long user, ClassroomRequest s) {
@@ -173,7 +172,7 @@ public class ClassroomService {
             case REMOVE, UNBAN -> "REMOVED";
         };
         m.reset(state);
-        invites.findByClassroomIdAndTargetUserIdAndRevokedFalse(id, target).forEach(ClassroomInvite::revoke);
+        invites.findByClassroomIdAndTargetUserIdAndRevokedFalse(id, target).forEach(invite -> invite.revoke());
         log(id, user, action.name(), target);
     }
 
@@ -187,7 +186,7 @@ public class ClassroomService {
         access.manager(id, user);
         Long target = input.targetUserId();
         if (input.targetEmail() != null) {
-            target = users.findByEmail(input.targetEmail()).filter(User::isEnabled).map(User::getId)
+            target = users.findByEmail(input.targetEmail()).filter(account -> account.isEnabled()).map(account -> account.getId())
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                             "CODE_CLASSROOM_RECIPIENT_NOT_FOUND"));
         } else if (target != null && !enabled(target)) {
