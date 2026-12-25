@@ -78,8 +78,8 @@ class ProblemAuthoringApiTests {
         assertEquals(201, response.statusCode(), response.body());
         JsonNode body = mapper.readTree(response.body());
         long id = body.get("id").asLong();
-        assertEquals("A plus B", body.get("title").asText());
-        assertEquals("authoradmin", body.get("createdBy").asText());
+        assertEquals("A plus B", body.get("title").asString());
+        assertEquals("authoradmin", body.get("createdBy").asString());
         assertEquals(2, body.get("testCases").size());
         assertEquals(0, body.at("/testCases/0/orderIndex").asInt());
         assertEquals(1, body.at("/testCases/1/orderIndex").asInt());
@@ -103,7 +103,7 @@ class ProblemAuthoringApiTests {
         var response = send("POST", "/api/problems", payload, adminToken);
         assertEquals(400, response.statusCode());
         assertEquals("CODE_EXPECTED_OUTPUT_REQUIRED",
-                mapper.readTree(response.body()).get("fieldErrors").get("testCases[1].expectedOutput").asText());
+                mapper.readTree(response.body()).get("fieldErrors").get("testCases[1].expectedOutput").asString());
         assertEquals(0, problems.count());
         assertEquals(0, testCases.count());
         verify(storageService, never()).getTestCaseDirectoryId(anyLong());
@@ -116,7 +116,7 @@ class ProblemAuthoringApiTests {
                 Map.of("input", "1", "expectedOutput", "1", "orderIndex", Integer.MAX_VALUE), hidden()));
         var response = send("POST", "/api/problems", payload, adminToken);
         assertEquals(400, response.statusCode(), response.body());
-        assertEquals("CODE_TEST_CASE_ORDER_EXHAUSTED", mapper.readTree(response.body()).get("message").asText());
+        assertEquals("CODE_TEST_CASE_ORDER_EXHAUSTED", mapper.readTree(response.body()).get("message").asString());
         assertEquals(0, problems.count());
         assertEquals(0, testCases.count());
         verify(storageService, never()).getTestCaseDirectoryId(anyLong());
@@ -225,7 +225,7 @@ class ProblemAuthoringApiTests {
         payload.put("testCases", List.of(sample()));
         var response = send("PUT", "/api/problems/" + id, payload, adminToken);
         assertEquals(400, response.statusCode());
-        assertEquals("CODE_TEST_CASES_CREATE_ONLY", mapper.readTree(response.body()).get("message").asText());
+        assertEquals("CODE_TEST_CASES_CREATE_ONLY", mapper.readTree(response.body()).get("message").asString());
         assertEquals("Existing", problems.findById(id).orElseThrow().getTitle());
         assertEquals(0, testCases.count());
     }
@@ -441,7 +441,7 @@ class ProblemAuthoringApiTests {
 
         var publicDetail = send("GET", path, null, otherToken);
         assertEquals(200, publicDetail.statusCode(), publicDetail.body());
-        assertEquals("Revised problem", mapper.readTree(publicDetail.body()).get("title").asText());
+        assertEquals("Revised problem", mapper.readTree(publicDetail.body()).get("title").asString());
         assertEquals(1, mapper.readTree(publicDetail.body()).get("testCases").size());
     }
 
@@ -501,7 +501,7 @@ class ProblemAuthoringApiTests {
 
         var authoring = send("GET", path + "/authoring", null, memberToken);
         assertEquals(200, authoring.statusCode(), authoring.body());
-        assertEquals("checker source", mapper.readTree(authoring.body()).get("spjSource").asText());
+        assertEquals("checker source", mapper.readTree(authoring.body()).get("spjSource").asString());
         var publicDetail = send("GET", path, null, memberToken);
         assertEquals(200, publicDetail.statusCode(), publicDetail.body());
         assertFalse(mapper.readTree(publicDetail.body()).has("spjSource"));
@@ -545,7 +545,7 @@ class ProblemAuthoringApiTests {
         var status = send("GET", cases + "/status", null, memberToken);
         assertEquals(200, status.statusCode(), status.body());
         var state = mapper.readTree(status.body());
-        assertEquals("FAILED", state.get("syncStatus").asText());
+        assertEquals("FAILED", state.get("syncStatus").asString());
         assertFalse(state.get("lastSyncAt").isNull());
         assertFalse(state.get("synced").asBoolean());
 
@@ -618,7 +618,7 @@ class ProblemAuthoringApiTests {
         assertEquals(204, send("POST", path + "/submit-review", null, memberToken).statusCode());
         var pending = send("GET", path + "/authoring", null, memberToken);
         assertEquals(200, pending.statusCode(), pending.body());
-        assertEquals("PENDING_REVIEW", mapper.readTree(pending.body()).get("status").asText());
+        assertEquals("PENDING_REVIEW", mapper.readTree(pending.body()).get("status").asString());
         assertEquals(403, send("PUT", path, problemPayload(), memberToken).statusCode());
 
         assertEquals(204, send("POST", path + "/reject",
@@ -626,8 +626,8 @@ class ProblemAuthoringApiTests {
         var rejected = send("GET", path + "/authoring", null, memberToken);
         assertEquals(200, rejected.statusCode(), rejected.body());
         var details = mapper.readTree(rejected.body());
-        assertEquals("REJECTED", details.get("status").asText());
-        assertEquals("Add a boundary case.", details.get("reviewNote").asText());
+        assertEquals("REJECTED", details.get("status").asString());
+        assertEquals("Add a boundary case.", details.get("reviewNote").asString());
         assertEquals(403, send("GET", path + "/authoring", null, otherMember).statusCode());
         assertEquals(404, send("GET", path, null, null).statusCode());
     }

@@ -55,11 +55,11 @@ class TagApiTests {
         assertEquals(200, response.statusCode());
         JsonNode list = mapper.readTree(response.body());
         assertEquals(2, list.size());
-        assertEquals("Arrays", list.get(0).get("name").asText());
+        assertEquals("Arrays", list.get(0).get("name").asString());
         var detail = send("GET", "/api/tags/" + graphs.getId(), null, null);
         assertEquals(200, detail.statusCode());
         assertEquals(2, mapper.readTree(detail.body()).size());
-        assertEquals("Graphs", mapper.readTree(detail.body()).get("name").asText());
+        assertEquals("Graphs", mapper.readTree(detail.body()).get("name").asString());
     }
 
     @Test
@@ -82,11 +82,11 @@ class TagApiTests {
         assertEquals(201, created.statusCode());
         JsonNode body = mapper.readTree(created.body());
         long id = body.get("id").asLong();
-        assertEquals("Arrays", body.get("name").asText());
+        assertEquals("Arrays", body.get("name").asString());
         assertEquals("/api/tags/" + id, created.headers().firstValue("Location").orElseThrow());
         var updated = send("PUT", "/api/tags/" + id, "{\"name\":\"Array problems\"}", adminToken);
         assertEquals(200, updated.statusCode());
-        assertEquals("Array problems", mapper.readTree(updated.body()).get("name").asText());
+        assertEquals("Array problems", mapper.readTree(updated.body()).get("name").asString());
         assertEquals(204, send("DELETE", "/api/tags/" + id, null, adminToken).statusCode());
         assertEquals(404, send("GET", "/api/tags/" + id, null, null).statusCode());
     }
@@ -125,7 +125,7 @@ class TagApiTests {
         String body = "{\"name\":\"Array problems\"}";
         var response = send("PUT", "/api/tags/" + graphs.getId(), body, adminToken);
         assertEquals(200, response.statusCode());
-        assertEquals("Array problems", mapper.readTree(response.body()).get("name").asText());
+        assertEquals("Array problems", mapper.readTree(response.body()).get("name").asString());
         assertEquals(2, repository.count());
         assertEquals("Array problems", repository.findById(graphs.getId()).orElseThrow().getName());
     }
@@ -136,7 +136,7 @@ class TagApiTests {
             var response = send(method, "/api/tags/999999", method.equals("PUT")
                     ? "{\"name\":\"Arrays\"}" : null, adminToken);
             assertEquals(404, response.statusCode());
-            assertEquals("CODE_TAG_NOT_FOUND", mapper.readTree(response.body()).get("message").asText());
+            assertEquals("CODE_TAG_NOT_FOUND", mapper.readTree(response.body()).get("message").asString());
         }
     }
 

@@ -168,7 +168,7 @@ class AssignmentApiTests {
                 "visibility", "PRIVATE", "joinPolicy", "INVITE_ONLY"), owner);
         String path = "/classrooms/" + room.get("id").asLong();
         var invite = call(201, "POST", path + "/invites", Map.of("targetUserId", learnerId), owner);
-        call(200, "POST", "/classrooms/join-by-code", Map.of("code", invite.get("code").asText()), learner);
+        call(200, "POST", "/classrooms/join-by-code", Map.of("code", invite.get("code").asString()), learner);
         var body = Map.of("title", "Week 1", "problems", List.of(Map.of("problemId", publicId, "points", 100)));
         call(403, "POST", path + "/assignments", body, learner);
         call(201, "POST", path + "/assignments", body, owner);
@@ -353,7 +353,7 @@ class AssignmentApiTests {
         var custom = Map.of("language", "cpp", "sourceCode", "int main(){}", "input", "42");
         when(runner.run(eq("cpp"), eq("int main(){}"), eq("42"), anyInt(), anyInt()))
                 .thenReturn(new RunCodeResult(0, "ok", 0, 1, 128, null));
-        assertEquals("ok", call(200, "POST", run, custom, learner).get("stdout").asText());
+        assertEquals("ok", call(200, "POST", run, custom, learner).get("stdout").asString());
         var first = call(201, "POST", submit, CODE, learner);
         assertTrue(first.get("late").asBoolean());
         assertEquals(1, first.get("attemptNumber").asInt());
