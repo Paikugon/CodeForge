@@ -70,7 +70,7 @@ public class AssignmentService {
                 a.statusAt(now), a.getOpensAt(), a.getDueAt(), a.getClosesAt(), a.isAllowLate(),
                 a.getMaxAttempts(), Set.copyOf(a.getLanguages()), staff ? a.getAudience() : null,
                 staff ? Set.copyOf(a.getRecipients()) : null, show ? a.getDescription() : null, items,
-                show ? items.stream().mapToLong(AssignmentProblemResponse::points).sum() : null);
+                items != null ? items.stream().mapToLong(item -> item.points()).sum() : null);
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
