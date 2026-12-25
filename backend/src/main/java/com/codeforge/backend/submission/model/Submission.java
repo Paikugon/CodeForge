@@ -129,6 +129,8 @@ public class Submission {
     private OffsetDateTime judgeLeaseUntil;
     private UUID judgeToken;
 
+    public OffsetDateTime getJudgeStartedAt() { return judgeStartedAt; }
+    public OffsetDateTime getJudgeLeaseUntil() { return judgeLeaseUntil; }
     public int getJudgeAttempts() { return judgeAttempts; }
 
     public UUID startJudging(String directory, OffsetDateTime now, long leaseSeconds) {

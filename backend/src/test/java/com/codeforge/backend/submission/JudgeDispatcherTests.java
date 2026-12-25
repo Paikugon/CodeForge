@@ -18,6 +18,8 @@ import org.springframework.web.client.HttpServerErrorException;
 
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.when;
 
 @SpringBootTest(properties = {
@@ -46,6 +48,8 @@ class JudgeDispatcherTests {
             assertEquals(SubmissionStatus.COMPLETED, result.getStatus());
             assertEquals(SubmissionVerdict.AC, result.getVerdict());
             assertEquals(2, result.getJudgeAttempts());
+            assertNotNull(result.getJudgeStartedAt());
+            assertNull(result.getJudgeLeaseUntil());
         });
     }
 }
