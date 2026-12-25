@@ -114,6 +114,7 @@ public class ProblemService {
             problem.setCreatedBy(creator);
         }
         if (request.classroomId() != null) {
+            if (creatorId == null) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "CODE_FORBIDDEN");
             classrooms.active(request.classroomId());
             classrooms.manager(request.classroomId(), creatorId);
             problem.assignToClassroom(request.classroomId());
