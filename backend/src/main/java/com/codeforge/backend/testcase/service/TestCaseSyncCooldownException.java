@@ -7,6 +7,8 @@ import org.springframework.web.server.ResponseStatusException;
 import static com.codeforge.backend.common.error.ErrorCode.TEST_CASE_SYNC_COOLDOWN;
 
 final class TestCaseSyncCooldownException extends ResponseStatusException {
+    private static final long serialVersionUID = 1L;
+
 
     private final HttpHeaders headers = new HttpHeaders();
 
