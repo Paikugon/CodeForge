@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../../context/AuthContext";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getClassroomData } from "../../api/classrooms";
 import type {
   ClassroomGrade,
@@ -150,6 +150,44 @@ function Matrix({
   );
 }
 
+function BoardRefresh({
+  query,
+  path,
+}: {
+  path: string;
+  query: {
+    refetch: () => Promise<unknown>;
+    isFetching: boolean;
+    dataUpdatedAt: number;
+  };
+}) {
+  const { t, i18n } = useTranslation("classroom");
+  const client = useQueryClient();
+  const { user } = useAuth();
+  return (
+    <div className="cr-line">
+      <button
+        disabled={query.isFetching}
+        onClick={() => {
+          void query.refetch();
+          void client.invalidateQueries({
+            queryKey: ["classroom", user?.id, path + "/statistics"],
+          });
+        }}
+      >
+        {t("labels.refresh")}
+      </button>
+      <small>
+        {t("labels.updated")}{" "}
+        {new Date(query.dataUpdatedAt).toLocaleTimeString(i18n.language, {
+          timeZone: "Asia/Ho_Chi_Minh",
+          timeZoneName: "short",
+        })}
+      </small>
+    </div>
+  );
+}
+
 export function Scoreboard({
   path,
   summary = false,
@@ -161,9 +199,15 @@ export function Scoreboard({
 
   const q = useClassroomQuery<Page<Standing>>(
     `${path}/${summary ? "leaderboard" : "grades"}?size=${size}&page=${page}`,
+    () => true,
   );
   if (!q.data || q.isError) return <ClassroomLoading error={q.error} />;
-  return <PagedBoard {...q.data} page={page} setPage={setPage} />;
+  return (
+    <>
+      <BoardRefresh query={q} path={path} />
+      <PagedBoard {...q.data} page={page} setPage={setPage} />
+    </>
+  );
 }
 
 function PagedBoard({
@@ -265,6 +309,8 @@ export function ClassStandings({ path }: { path: string }) {
   const q = useQuery({
     queryKey: ["classroom", user?.id, path, "standings"],
     queryFn: ({ signal }) => loadStandings(path, signal),
+    refetchInterval: 8000,
+    refetchOnWindowFocus: "always",
     retry: false,
   });
   if (!q.data || q.isError) return <ClassroomLoading error={q.error} />;
@@ -293,13 +339,16 @@ export function ClassStandings({ path }: { path: string }) {
     return { ...row, solved: row.completed, problems };
   });
   return (
-    <PagedBoard
-      overview
-      content={content}
-      page={page}
-      setPage={setPage}
-      totalElements={ranked.length}
-      totalPages={Math.ceil(ranked.length / size)}
-    />
+    <>
+      <BoardRefresh query={q} path={path} />
+      <PagedBoard
+        overview
+        content={content}
+        page={page}
+        setPage={setPage}
+        totalElements={ranked.length}
+        totalPages={Math.ceil(ranked.length / size)}
+      />
+    </>
   );
 }

@@ -13,6 +13,7 @@ export function useClassroomQuery<T>(
     queryKey: ["classroom", user?.id, path],
     queryFn: ({ signal }) => getClassroomData<T>(path, signal),
     retry: false,
+    refetchOnWindowFocus: poll ? "always" : true,
     refetchInterval: (q) =>
       q.state.data && poll?.(q.state.data) ? 4000 : false,
   });

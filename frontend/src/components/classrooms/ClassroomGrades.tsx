@@ -15,7 +15,10 @@ export function ClassroomGrades({
   task?: boolean;
 }) {
   const { t } = useTranslation("classroom");
-  const q = useClassroomQuery<ClassroomStatistics>(path + "/statistics");
+  const q = useClassroomQuery<ClassroomStatistics>(
+    path + "/statistics",
+    () => true,
+  );
   const s = q.data;
   const csv = useMutation({
     mutationFn: async () => {
