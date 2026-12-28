@@ -13,4 +13,4 @@ public record AssignmentResponse(long id, long classroomId, long createdBy, Stri
         AssignmentStatus status, OffsetDateTime opensAt, OffsetDateTime dueAt, OffsetDateTime closesAt,
         boolean allowLate, Integer maxAttempts, Set<SubmissionLanguage> languages,
         AssignmentAudience audience, Set<Long> recipientIds, String description,
-        List<AssignmentProblemResponse> problems, Long totalPoints) {}
+        List<AssignmentProblemResponse> problems, Long totalPoints, OffsetDateTime serverTime) {}

@@ -1,3 +1,4 @@
+import { assignmentStatus } from "../../utils/assignmentStatus";
 import { useState, useEffect } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
@@ -24,24 +25,33 @@ import { ClassroomLoading } from "../../components/classrooms/ClassroomUi";
 
 export function AssignmentPage({ room, id }: { room: Classroom; id: string }) {
   const path = "/assignments/" + id;
-  const q = useClassroomQuery<Assignment>(path);
-  const task = q.data;
+  const q = useClassroomQuery<Assignment>(
+    path,
+    (task) => task.status !== "ARCHIVED",
+  );
   const refresh = q.refetch;
+  const [tick, setTick] = useState(Date.now);
+  const offset = q.data?.serverTime
+    ? Date.parse(q.data.serverTime) - q.dataUpdatedAt
+    : 0;
+  const now = Math.max(tick, q.dataUpdatedAt) + offset;
+  const task = q.data && { ...q.data, status: assignmentStatus(q.data, now) };
   useEffect(() => {
-    if (!task) return;
-    const now = Date.now();
-    const next = Math.min(
-      ...[task.opensAt, task.dueAt, task.closesAt]
-        .map((x) => Date.parse(x))
-        .filter((x) => x > now),
-    );
-    if (!Number.isFinite(next)) return;
-    const timer = setTimeout(
-      () => void refresh(),
-      Math.min(next - now + 500, 2147483647),
-    );
-    return () => clearTimeout(timer);
-  }, [task, refresh, q.dataUpdatedAt]);
+    const update = () => setTick(Date.now());
+    const deadlines = [q.data?.opensAt, q.data?.dueAt, q.data?.closesAt]
+      .map((value) => Date.parse(value ?? "") - offset)
+      .filter((time) => time > tick);
+    const next = Math.min(tick + 1000, ...deadlines);
+    const timer = setTimeout(update, Math.max(0, next - Date.now()));
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, [tick, q.data, offset]);
+  useEffect(() => {
+    if (task?.status !== q.data?.status) void refresh();
+  }, [task?.status, q.data?.status, refresh]);
   const { t } = useTranslation("classroom");
   const navigate = useNavigate();
   const home = classroomsPath + "/" + room.id;
@@ -70,7 +80,7 @@ export function AssignmentPage({ room, id }: { room: Classroom; id: string }) {
     (room.leaderboard === "ALWAYS" ||
       (room.leaderboard === "AFTER_DEADLINE" &&
         (task.dueAt
-          ? Date.parse(task.dueAt) <= Date.now()
+          ? Date.parse(task.dueAt) <= now
           : ["CLOSED", "ARCHIVED"].includes(status))));
   const toggle =
     status === "DRAFT"
@@ -81,7 +91,7 @@ export function AssignmentPage({ room, id }: { room: Classroom; id: string }) {
           ? "reopen"
           : "";
   const end = task.closesAt || (!task.allowLate && task.dueAt);
-  const expired = status === "CLOSED" && end && Date.parse(end) <= Date.now();
+  const expired = status === "CLOSED" && end && Date.parse(end) <= now;
   const labels: Record<string, string> = {
     publish: t("assignment.publish"),
     close: t("assignment.close"),
@@ -111,7 +121,12 @@ export function AssignmentPage({ room, id }: { room: Classroom; id: string }) {
           {canEditClassroom(room) && (
             <div className="cr-line">
               {status !== "ARCHIVED" && (
-                <button onClick={() => setTab("edit")}>
+                <button
+                  onClick={() => {
+                    a.reset();
+                    setTab("edit");
+                  }}
+                >
                   {t("assignment.edit")}
                 </button>
               )}
@@ -256,6 +271,8 @@ export function AssignmentPage({ room, id }: { room: Classroom; id: string }) {
                       assignment={path}
                       problemId={selected}
                       task={task}
+                      now={now}
+                      offset={offset}
                       studentId={student ? user?.id : undefined}
                       open={open && room.status === "ACTIVE"}
                     />

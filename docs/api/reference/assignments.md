@@ -6,6 +6,7 @@ Tạo nháp với `title`. Lấy `id` từ phản hồi làm ID bài tập. Khi 
 
 - ALL_MEMBERS giao cho cả lớp. SELECTED_MEMBERS cần `recipientIds` là danh sách ID học viên.
 - `opensAt`, `dueAt`, `closesAt` dùng thời gian kèm múi giờ. `allowLate` cho phép nộp muộn. `maxAttempts` áp dụng cho từng học viên trên từng đề.
+- `serverTime` là thời điểm máy chủ tính trạng thái. Từ đúng `dueAt`, trạng thái là LATE nếu cho phép nộp muộn, nếu không là CLOSED. Từ đúng `closesAt` không nhận bài. Công bố khi đã đóng trả 409 với `CODE_ASSIGNMENT_ALREADY_EXPIRED` và giữ nguyên nháp.
 - Trợ giảng được xem nháp. Học viên chỉ xem bài đã công bố dành cho mình. SCHEDULED chưa mở nội dung đề. Sau khi có bài nộp, không thể đổi đề, điểm hoặc người nhận.
 - POST tạo bài bằng token STUDENT phải trả 403. Kiểm tra `createdBy` khi nhận 201. Quản lý bài tập cần lớp ACTIVE. Xem [lịch và giới hạn chỉnh sửa](../../assignments.md).
 
@@ -97,7 +98,7 @@ Trường dữ liệu (\* bắt buộc theo DTO) — `title*` (String), `descrip
 | Kiểu | Các trường |
 |---|---|
 | `AssignmentListResponse` | `id`, `classroomId`, `title`, `status`, `opensAt`, `dueAt`, `closesAt`, `allowLate` |
-| `AssignmentResponse` | `id`, `classroomId`, `createdBy`, `title`, `status`, `opensAt`, `dueAt`, `closesAt`, `allowLate`, `maxAttempts`, `languages`, `audience`, `recipientIds`, `description`, `problems`, `totalPoints` |
+| `AssignmentResponse` | `id`, `classroomId`, `createdBy`, `title`, `status`, `opensAt`, `dueAt`, `closesAt`, `allowLate`, `maxAttempts`, `languages`, `audience`, `recipientIds`, `description`, `problems`, `totalPoints`, `serverTime` |
 | `ProblemResponse` | `id`, `revisionOf`, `title`, `createdBy`, `slug`, `difficulty`, `description`, `timeLimitMs`, `memoryLimitMb`, `spjEnabled`, `spjSource`, `status`, `classroomId`, `reviewNote`, `reviewToken`, `createdAt`, `updatedAt`, `tags`, `testCases`, `acceptedSubmissionCount`, `judgedSubmissionCount`, `acceptanceRate` |
 | `AssignmentProblemResponse` | `id`, `problemId`, `title`, `orderIndex`, `points` |
 | `TagResponse` | `id`, `name` |

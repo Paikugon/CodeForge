@@ -46,17 +46,14 @@ type Props = {
   blocked?: boolean;
   attempts?: ReactNode;
   deadline?: string;
+  now?: number;
+  canSubmit?: () => boolean;
 };
 
-function Countdown({ deadline }: { deadline: string }) {
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
+function Countdown({ deadline, now }: { deadline: string; now: number }) {
   const remaining = Math.max(0, Math.ceil((Date.parse(deadline) - now) / 1000));
   return (
-    <span className="ws-clock" title={new Date(deadline).toLocaleString()}>
+    <span className="ws-clock" title={formatDate(deadline)}>
       <Timer size={15} />
       {[
         Math.floor(remaining / 3600),
@@ -172,7 +169,9 @@ export default function ProblemWorkspace(p: Props) {
             <FileCode2 size={16} />
             {files[language]}
           </span>
-          {p.open && p.deadline && <Countdown deadline={p.deadline} />}
+          {p.open && p.deadline && (
+            <Countdown now={p.now ?? Date.now()} deadline={p.deadline} />
+          )}
           <select
             aria-label={t("problemDetail.codeEditor.language")}
             value={language}
@@ -355,6 +354,7 @@ export default function ProblemWorkspace(p: Props) {
             disabled={disabled || p.blocked}
             onClick={() => {
               setTab("submission");
+              if (p.canSubmit && !p.canSubmit()) return;
               submit.mutate({ language, sourceCode });
             }}
           >

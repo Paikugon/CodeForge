@@ -276,6 +276,9 @@ export function AssignmentForm({
               </span>
               <button
                 type="button"
+                aria-label={
+                  t("assignmentForm.add") + " " + p.title + " #" + p.id
+                }
                 disabled={items.some((x) => x.problemId === p.id)}
                 onClick={() =>
                   setItems([

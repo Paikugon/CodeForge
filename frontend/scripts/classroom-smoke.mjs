@@ -17,6 +17,33 @@ try {
     getItem: (key) => (key === "codeforge.accessToken" ? "mock" : "vi"),
   };
   const { default: i18n } = await vite.ssrLoadModule("/src/i18n.ts");
+  const { assignmentStatus } = await vite.ssrLoadModule(
+    "/src/utils/assignmentStatus.ts",
+  );
+  const { toIsoDate, toLocalDateTime } = await vite.ssrLoadModule(
+    "/src/utils/classroom.ts",
+  );
+  const due = Date.UTC(2030, 0, 1);
+  const taskWindow = {
+    status: "OPEN",
+    dueAt: new Date(due).toISOString(),
+    closesAt: new Date(due + 1000).toISOString(),
+    allowLate: true,
+  };
+  assert.equal(assignmentStatus(taskWindow, due - 1), "OPEN");
+  assert.equal(assignmentStatus(taskWindow, due), "LATE");
+  assert.equal(assignmentStatus(taskWindow, due + 999), "LATE");
+  assert.equal(assignmentStatus(taskWindow, due + 1000), "CLOSED");
+  assert.equal(
+    assignmentStatus({ ...taskWindow, allowLate: false }, due),
+    "CLOSED",
+  );
+  assert.equal(
+    assignmentStatus({ ...taskWindow, status: "CLOSED" }, due - 1),
+    "CLOSED",
+  );
+  assert.equal(toLocalDateTime(taskWindow.dueAt), "2030-01-01T07:00:00");
+  assert.equal(toIsoDate("2030-01-01T07:00"), taskWindow.dueAt);
   const vi = i18n.getResourceBundle("vi", "classroom");
   const en = i18n.getResourceBundle("en", "classroom");
   assert.deepEqual(Object.keys(vi).sort(), Object.keys(en).sort());
@@ -115,12 +142,13 @@ try {
   assert.match(render("OWNER", path + "?tab=new"), /Lưu bài tập/);
   assert.match(render("OWNER", path + "/2", "DRAFT"), /Công bố/);
   assert.match(render("STUDENT", path + "/2"), /Two numbers/);
-  assert.doesNotMatch(render("STUDENT", path + "/2"), /Chỉnh sửa|Bảng điểm/);
+  assert.doesNotMatch(render("STUDENT", path + "/2"), /Chỉnh sửa|Tải CSV/);
+  assert.match(render("STUDENT", path + "/2"), /Bảng điểm/);
   assert.doesNotMatch(
     render("STUDENT", path + "/2", "SCHEDULED"),
     /Two numbers|Xếp hạng/,
   );
-  const { AssignmentWorkspace } = await vite.ssrLoadModule(
+  const { AssignmentProblem } = await vite.ssrLoadModule(
     "/src/components/classrooms/AssignmentWorkspace.tsx",
   );
   const { ThemeProvider } = await vite.ssrLoadModule(
@@ -143,6 +171,14 @@ try {
       username: "test",
       role: "USER",
     });
+    client.setQueryData(["classroom", studentId, problem], {
+      id: 7,
+      title: "Sum",
+      description: "Add",
+      difficulty: "EASY",
+      testCases: [],
+      tags: [],
+    });
     client.setQueryData(["classroom", studentId, assignment + "/progress/me"], {
       problems: [
         { problemId: 8, usedAttempts: 0 },
@@ -159,12 +195,13 @@ try {
           h(
             ThemeProvider,
             null,
-            h(AssignmentWorkspace, {
+            h(AssignmentProblem, {
               assignment,
               problemId: 7,
               studentId,
               open,
-              path: problem,
+              now: Date.now(),
+              offset: 0,
               task: { maxAttempts: 2, languages: ["CPP", "PYTHON"] },
             }),
           ),
@@ -175,15 +212,19 @@ try {
     return html;
   }
   assert.match(workspace(1), /Còn 1\/2 lượt nộp/);
-  assert.match(workspace(1), /<button class="primary">Nộp bài/);
-  assert.match(
-    workspace(2),
-    /<button disabled="">Nộp bài|<button class="primary" disabled="">Nộp bài/,
-  );
-  assert.match(workspace(2), /<button>Chạy thử/);
-  assert.doesNotMatch(workspace(0, true, 2), /<button>Chạy thử/);
-  assert.match(workspace(1, false), /sao chép bản nháp/);
-  assert.doesNotMatch(workspace(1, false), /Chạy thử|Nộp bài/);
+  function disabled(html, label) {
+    const button = html
+      .match(/<button[^>]*>(?:(?!<\/button>)[\s\S])*?<\/button>/g)
+      .find((x) => x.includes(label));
+    assert.ok(button, label);
+    return button.includes('disabled=""');
+  }
+  assert.equal(disabled(workspace(1), "Nộp bài"), false);
+  assert.equal(disabled(workspace(2), "Nộp bài"), true);
+  assert.equal(disabled(workspace(2), "Chạy thử"), false);
+  assert.equal(disabled(workspace(0, true, 2), "Chạy thử"), true);
+  assert.equal(disabled(workspace(1, false), "Chạy thử"), true);
+  assert.equal(disabled(workspace(1, false), "Nộp bài"), true);
   const { ClassroomError } = await vite.ssrLoadModule(
     "/src/components/classrooms/ClassroomError.tsx",
   );

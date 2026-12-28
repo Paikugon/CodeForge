@@ -70,7 +70,7 @@ public class AssignmentService {
                 a.statusAt(now), a.getOpensAt(), a.getDueAt(), a.getClosesAt(), a.isAllowLate(),
                 a.getMaxAttempts(), Set.copyOf(a.getLanguages()), staff ? a.getAudience() : null,
                 staff ? Set.copyOf(a.getRecipients()) : null, show ? a.getDescription() : null, items,
-                items != null ? items.stream().mapToLong(item -> item.points()).sum() : null);
+                items != null ? items.stream().mapToLong(item -> item.points()).sum() : null, now);
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -182,7 +182,7 @@ public class AssignmentService {
         checkProblems(items, a.getClassroomId());
         var now = OffsetDateTime.now();
         a.publish(now);
-        if (a.statusAt(now) == CLOSED) throw conflict();
+        if (a.statusAt(now) == CLOSED) throw new ResponseStatusException(CONFLICT, "CODE_ASSIGNMENT_ALREADY_EXPIRED");
     }
 
     public void close(long id, long user) {

@@ -241,6 +241,8 @@ export const classroomResources = {
         "Trạng thái thành viên đã thay đổi. Hãy tải lại trang.",
       CODE_CLASSROOM_INVALID_STATUS:
         "Không thể chuyển lớp sang trạng thái này.",
+      CODE_ASSIGNMENT_ALREADY_EXPIRED:
+        "Bài tập đã hết hạn. Hãy sửa hạn nộp hoặc giờ đóng nhận bài muộn trước khi công bố.",
       CODE_ASSIGNMENT_ATTEMPTS_EXHAUSTED: "Bạn đã hết lượt nộp cho đề này.",
       CODE_ASSIGNMENT_NOT_OPEN: "Bài tập hiện không nhận bài nộp.",
       CODE_ASSIGNMENT_LANGUAGE_NOT_ALLOWED:
@@ -516,6 +518,8 @@ export const classroomResources = {
       CODE_CLASSROOM_INVALID_MEMBER_STATE:
         "Member status changed. Refresh the page.",
       CODE_CLASSROOM_INVALID_STATUS: "Invalid classroom status change.",
+      CODE_ASSIGNMENT_ALREADY_EXPIRED:
+        "Submissions have closed. Edit the due date or late submission deadline before publishing.",
       CODE_ASSIGNMENT_ATTEMPTS_EXHAUSTED: "No attempts left for this problem.",
       CODE_ASSIGNMENT_NOT_OPEN: "Submissions are closed.",
       CODE_ASSIGNMENT_LANGUAGE_NOT_ALLOWED: "Choose an allowed language.",

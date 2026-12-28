@@ -1,3 +1,4 @@
+import { assignmentStatus } from "../../utils/assignmentStatus";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Submission } from "../../types/submission";
@@ -22,6 +23,8 @@ type AssignmentProblemProps = {
   task: Assignment;
   studentId?: number;
   open: boolean;
+  now: number;
+  offset: number;
 };
 
 export function AssignmentProblem(props: AssignmentProblemProps) {
@@ -38,6 +41,8 @@ function AssignmentWorkspace({
   task,
   studentId,
   open,
+  now,
+  offset,
   path,
   problem,
 }: AssignmentProblemProps & { path: string; problem: ProblemDetail }) {
@@ -67,6 +72,8 @@ function AssignmentWorkspace({
       languages={options}
       problem={problem}
       open={open}
+      now={now}
+      canSubmit={() => assignmentStatus(task, Date.now() + offset) !== "CLOSED"}
       deadline={
         task.status === "LATE" ? task.closesAt : task.dueAt || task.closesAt
       }

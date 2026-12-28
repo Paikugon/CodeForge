@@ -114,6 +114,24 @@ class AssignmentApiTests {
     }
 
     @Test
+    void publishChecksFinalDeadlineAndReportsServerTime() throws Exception {
+        var now = java.time.OffsetDateTime.now();
+        var input = payload();
+        input.put("dueAt", now.minusMinutes(5).toString());
+        var path = create(input);
+        assertEquals("CODE_ASSIGNMENT_ALREADY_EXPIRED",
+                call(409, "POST", path + "/publish", null, owner).get("message").asString());
+        assertEquals("DRAFT", call(200, "GET", path, null, owner).get("status").asString());
+        input.put("allowLate", true);
+        input.put("closesAt", now.plusMinutes(5).toString());
+        call(200, "PUT", path, input, owner);
+        call(204, "POST", path + "/publish", null, owner);
+        var detail = call(200, "GET", path, null, learner);
+        assertEquals("LATE", detail.get("status").asString());
+        assertFalse(java.time.OffsetDateTime.parse(detail.get("serverTime").asString()).isBefore(now));
+    }
+
+    @Test
     void selectedLearnerOnlySeesAssignedProblemsAndSamples() throws Exception {
         var input = payload();
         input.put("audience", "SELECTED_MEMBERS");

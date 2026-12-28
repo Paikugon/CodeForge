@@ -22,6 +22,7 @@ export type ClassroomMember = {
 };
 
 export type Assignment = {
+  serverTime?: string;
   id: number;
   classroomId: number;
   title: string;
