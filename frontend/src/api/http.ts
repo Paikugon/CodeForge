@@ -98,6 +98,26 @@ export async function apiRequest<T>(
     }
 
     const code = payload?.code ?? payload?.message;
+    if (
+      accessToken &&
+      accessToken === getAccessToken() &&
+      !init.signal?.aborted
+    ) {
+      if (
+        code === "CODE_ACCOUNT_DISABLED" ||
+        (response.status === 401 && code === "CODE_AUTHENTICATION_REQUIRED")
+      ) {
+        window.dispatchEvent(
+          new CustomEvent("codeforge:session-ended", { detail: code }),
+        );
+      } else if (
+        response.status === 403 &&
+        code !== "CODE_PASSWORD_CHANGE_REQUIRED" &&
+        /^\/api\/users(?:\?|$|\/\d+)/.test(path)
+      ) {
+        window.dispatchEvent(new Event("codeforge:users-forbidden"));
+      }
+    }
 
     if (
       response.status === 403 &&

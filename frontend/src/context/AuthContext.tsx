@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { login, logout } from "../api/auth";
 import {
   ApiError,
@@ -19,6 +20,7 @@ import type { UserProfile } from "../types/user";
 
 type AuthContextValue = {
   hasToken: boolean;
+  usersForbidden: boolean;
   user: UserProfile | undefined;
   authLoading: boolean;
   authError: unknown;
@@ -32,6 +34,9 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
+  const { t } = useTranslation();
+  const [usersForbidden, setUsersForbidden] = useState(false);
+  const [disabled, setDisabled] = useState(false);
   const [token, setToken] = useState(getAccessToken);
   const [passwordRequired, setPasswordRequired] = useState(false);
 
@@ -41,7 +46,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     enabled: Boolean(token),
     retry: false,
     staleTime: 60_000,
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: "always",
+    refetchInterval: token ? 15000 : false,
   });
 
   const signOut = useCallback(() => {
@@ -83,11 +89,42 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       );
   }, [token, queryClient]);
 
+  useEffect(() => {
+    if (!token) return;
+    const end = (event: Event) => {
+      setDisabled((event as CustomEvent).detail === "CODE_ACCOUNT_DISABLED");
+      signOut();
+    };
+    const denied = () => {
+      queryClient.removeQueries({ queryKey: ["admin", "users"] });
+      setUsersForbidden(true);
+      void queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
+    };
+    window.addEventListener("codeforge:session-ended", end);
+    window.addEventListener("codeforge:users-forbidden", denied);
+    return () => {
+      window.removeEventListener("codeforge:session-ended", end);
+      window.removeEventListener("codeforge:users-forbidden", denied);
+    };
+  }, [token, signOut, queryClient]);
+
+  useEffect(() => {
+    if (profileQuery.isSuccess) setUsersForbidden(false);
+    if (profileQuery.data && profileQuery.data.role !== "ADMIN")
+      queryClient.removeQueries({ queryKey: ["admin", "users"] });
+  }, [
+    profileQuery.data,
+    profileQuery.dataUpdatedAt,
+    profileQuery.isSuccess,
+    queryClient,
+  ]);
+
   async function signIn(request: LoginRequest) {
     const response = await login(request);
 
     queryClient.clear();
     setPasswordRequired(response.mustChangePassword === true);
+    setDisabled(false);
     setToken(response.accessToken);
 
     return response;
@@ -97,6 +134,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     <AuthContext.Provider
       value={{
         hasToken: Boolean(token),
+        usersForbidden,
         user: token ? profileQuery.data : undefined,
         authLoading: Boolean(token) && profileQuery.isPending,
         authError: token ? profileQuery.error : null,
@@ -110,6 +148,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         signOut,
       }}
     >
+      {disabled && <p role="alert">{t("app.disabled")}</p>}
       {children}
     </AuthContext.Provider>
   );

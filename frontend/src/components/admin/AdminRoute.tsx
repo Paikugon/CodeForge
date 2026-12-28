@@ -14,7 +14,7 @@ import { getSkeletonPageForLocation, PageSkeleton } from "../ui/Skeleton";
 
 export default function AdminRoute() {
   const { t } = useTranslation("admin");
-  const { hasToken } = useAuth();
+  const { hasToken, usersForbidden } = useAuth();
   const location = useLocation();
   const query = useQuery({
     queryKey: ["auth", "me"],
@@ -55,7 +55,7 @@ export default function AdminRoute() {
     return <Navigate to="/profile?tab=security" replace />;
   if (
     matchPath("/admin/users", location.pathname) &&
-    query.data.role !== "ADMIN"
+    (usersForbidden || query.data.role !== "ADMIN")
   )
     return (
       <section className="live-admin admin-state">

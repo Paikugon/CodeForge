@@ -32,7 +32,7 @@ export default function AppLayout() {
 
   const { t, i18n } = useTranslation();
 
-  const { hasToken, user, signOut } = useAuth();
+  const { hasToken, user, signOut, usersForbidden } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -132,7 +132,7 @@ export default function AppLayout() {
                 <Settings2 size={19} />
                 {problemManagementTitle}
               </NavLink>
-              {user?.role === "ADMIN" && (
+              {!usersForbidden && user?.role === "ADMIN" && (
                 <NavLink
                   to="/admin/users"
                   className={({ isActive }) =>
