@@ -134,13 +134,14 @@ export function AssignmentPage({ room, id }: { room: Classroom; id: string }) {
                   <label>
                     {task.allowLate
                       ? t("assignment.newLateSubmissionDeadline")
-                      : t("assignment.newDeadline")}
+                      : t("assignment.newDeadline")}{" "}
+                    (UTC+7)
                     <input
                       required
                       type="datetime-local"
                       name="deadline"
                       min={toLocalDateTime(
-                        new Date(Date.now() + 60000).toISOString(),
+                        new Date(now + 60000).toISOString(),
                       ).slice(0, 16)}
                     />
                   </label>

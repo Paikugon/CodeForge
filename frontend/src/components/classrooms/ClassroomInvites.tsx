@@ -111,7 +111,7 @@ export function ClassroomInvites({ path }: { path: string }) {
             </label>
           )}
           <label>
-            {t("invites.expires")}
+            {t("invites.expires")} (UTC+7)
             <input type="datetime-local" name="expires" />
           </label>
         </div>

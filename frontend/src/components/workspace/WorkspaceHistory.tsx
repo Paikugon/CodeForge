@@ -1,3 +1,4 @@
+import { formatDate } from "../../utils/classroom";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -56,7 +57,7 @@ export function WorkspaceHistory({
             <span>
               #{s.id} · {s.language}
             </span>
-            <small>{new Date(s.createdAt).toLocaleString()}</small>
+            <small>{formatDate(s.createdAt)}</small>
           </button>
         ))
       )}

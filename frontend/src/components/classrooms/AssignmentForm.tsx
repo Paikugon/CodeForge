@@ -91,7 +91,7 @@ export function AssignmentForm({
       </label>
       <div className="cr-fields">
         <label>
-          {t("assignmentForm.opens")}
+          {t("assignmentForm.opens")} (UTC+7)
           <input
             type="datetime-local"
             step="1"
@@ -100,7 +100,7 @@ export function AssignmentForm({
           />
         </label>
         <label>
-          {t("assignmentForm.due")}
+          {t("assignmentForm.due")} (UTC+7)
           <input
             type="datetime-local"
             step="1"
@@ -130,7 +130,7 @@ export function AssignmentForm({
       </label>
       {late && (
         <label>
-          {t("assignmentForm.closes")}
+          {t("assignmentForm.closes")} (UTC+7)
           <input
             type="datetime-local"
             step="1"
