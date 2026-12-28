@@ -16,8 +16,9 @@ export default function ProblemStatement({
     .filter((testCase) => testCase.isSample === true)
     .sort((a, b) => a.orderIndex - b.orderIndex || a.id - b.id);
 
-  const difficulty =
-    problem.difficulty.charAt(0) + problem.difficulty.slice(1).toLowerCase();
+  const difficulty = t(
+    "problems.difficultyness." + problem.difficulty.toLowerCase(),
+  );
 
   return (
     <article className="live-statement-card">

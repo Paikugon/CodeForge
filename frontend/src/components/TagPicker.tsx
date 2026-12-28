@@ -1,4 +1,5 @@
-"use client";
+import { useTranslation } from "react-i18next";
+("use client");
 import { useEffect, useId, useRef, useState } from "react";
 import { Check, ChevronDown, Search, Tags, X } from "lucide-react";
 import type { Tag } from "../types/tag";
@@ -16,6 +17,7 @@ export default function TagPicker({
   label?: string;
   compact?: boolean;
 }) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const root = useRef<HTMLDivElement>(null);
@@ -99,7 +101,7 @@ export default function TagPicker({
                 <span>{tag.name}</span>
                 <button
                   type="button"
-                  aria-label={`Remove ${tag.name} ${compact ? "filter" : "tag"}`}
+                  aria-label={t("problems.remove") + " " + tag.name}
                   onClick={(event) => {
                     event.stopPropagation();
                     toggle(tag.id);
@@ -111,7 +113,7 @@ export default function TagPicker({
             ))
           ) : (
             <span className="tag-picker-placeholder">
-              {compact ? "All tags" : "Choose tags"}
+              {t(compact ? "problems.allTags" : "problems.choose")}
             </span>
           )}
         </div>
@@ -138,14 +140,14 @@ export default function TagPicker({
         >
           <div className="tag-picker-heading">
             <strong>{label}</strong>
-            <span>{compact ? "Match all selected" : "Select concepts"}</span>
+            <span>{t(compact ? "problems.match" : "problems.choose")}</span>
           </div>
           <label className="tag-search">
             <Search size={15} />
             <input
               autoFocus
-              placeholder="Find a tag…"
-              aria-label="Search tags"
+              placeholder={t("problems.search") + "…"}
+              aria-label={t("problems.search")}
               onKeyDown={(event) => {
                 if (event.key === "Enter") event.preventDefault();
               }}
@@ -172,7 +174,7 @@ export default function TagPicker({
               </button>
             ))}
             {!shown.length && (
-              <p className="tag-options-empty">No matching tags.</p>
+              <p className="tag-options-empty">{t("problems.none")}</p>
             )}
           </div>
           <div className="tag-picker-footer">
@@ -182,7 +184,7 @@ export default function TagPicker({
               disabled={!selected.length}
               onClick={() => onChange([])}
             >
-              Clear selection
+              {t("problems.clear")}
             </button>
             <button
               type="button"

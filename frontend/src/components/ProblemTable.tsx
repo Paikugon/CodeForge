@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import type { Problem } from "../types/problem";
 import type { ReactNode } from "react";
@@ -11,15 +12,20 @@ export default function ProblemTable({
   problems: Problem[];
   footer?: ReactNode;
 }) {
+  const { t, i18n } = useTranslation();
   return (
-    <Table label="Problems" className="problem-table" footer={footer}>
+    <Table
+      label={t("problems.title")}
+      className="problem-table"
+      footer={footer}
+    >
       <thead>
         <tr>
           <th scope="col">ID</th>
-          <th scope="col">Problem</th>
-          <th scope="col">Created by</th>
-          <th scope="col">Difficulty</th>
-          <th scope="col">Acceptance</th>
+          <th scope="col">{t("problems.name")}</th>
+          <th scope="col">{t("problems.creator")}</th>
+          <th scope="col">{t("problems.difficulty")}</th>
+          <th scope="col">{t("problems.acceptance")}</th>
         </tr>
       </thead>
 
@@ -27,8 +33,7 @@ export default function ProblemTable({
         {problems.length === 0 ? (
           <tr>
             <td colSpan={5} className="problem-empty-cell">
-              <strong>No matching problems</strong>
-              <p>Try another difficulty or remove a tag.</p>
+              <strong>{t("problems.empty")}</strong>
             </td>
           </tr>
         ) : (
@@ -67,21 +72,20 @@ export default function ProblemTable({
 
               <td>
                 <span className={`badge ${problem.difficulty.toLowerCase()}`}>
-                  {problem.difficulty === "EASY"
-                    ? "Easy"
-                    : problem.difficulty === "MEDIUM"
-                      ? "Medium"
-                      : "Hard"}
+                  {t(
+                    "problems.difficultyness." +
+                      problem.difficulty.toLowerCase(),
+                  )}
                 </span>
               </td>
 
               <td
                 className="problem-acceptance"
-                title={`${problem.acceptedSubmissionCount} accepted / ${problem.judgedSubmissionCount} judged`}
+                title={`${problem.acceptedSubmissionCount} AC / ${problem.judgedSubmissionCount}`}
               >
                 {problem.acceptanceRate === null
                   ? "-"
-                  : `${problem.acceptanceRate.toFixed(2)}%`}
+                  : `${problem.acceptanceRate.toLocaleString(i18n.language, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`}
               </td>
             </TableRow>
           ))

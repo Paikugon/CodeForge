@@ -78,16 +78,18 @@ export default function ProblemList() {
         {/* Difficulty filter */}
         <label className="select-field difficulty-filter">
           <select
-            aria-label="Problem difficulty"
+            aria-label={t("problems.difficulty")}
             value={draftDifficulty}
             onChange={(event) =>
               setDraftDifficulty(event.target.value as DifficultyFilter)
             }
           >
-            <option value="">All difficulties</option>
-            <option value="EASY">Easy</option>
-            <option value="MEDIUM">Medium</option>
-            <option value="HARD">Hard</option>
+            <option value="">{t("problems.all")}</option>
+            <option value="EASY">{t("problems.difficultyness.easy")}</option>
+            <option value="MEDIUM">
+              {t("problems.difficultyness.medium")}
+            </option>
+            <option value="HARD">{t("problems.difficultyness.hard")}</option>
           </select>
 
           <ChevronDown size={16} aria-hidden="true" />
@@ -100,9 +102,9 @@ export default function ProblemList() {
           </span>
         ) : tagsQuery.isError ? (
           <span role="alert">
-            Could not load tags.{" "}
+            {t("problems.tagError")}{" "}
             <button type="button" onClick={() => tagsQuery.refetch()}>
-              Retry
+              {t("submissionDetail.retry")}
             </button>
           </span>
         ) : (
@@ -110,17 +112,18 @@ export default function ProblemList() {
             tags={tagsQuery.data}
             selected={draftTagIds}
             onChange={setDraftTagIds}
-            label="Problem tags"
+            label={t("problems.tags")}
             compact
           />
         )}
 
         <button type="submit" className="button primary find-problems">
-          Find
+          {t("problems.find")}
         </button>
       </form>
 
       {/* Problem table */}
+      <p>{t("problems.scope")}</p>
       <ProblemTable
         problems={problems}
         footer={
