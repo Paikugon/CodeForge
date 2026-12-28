@@ -1,5 +1,6 @@
 export const adminResources = {
   vi: {
+    files: "tệp",
     authoredProblems: "Bài của tôi",
     allProblems: "Tất cả bài tập",
     problemScope: "Danh sách",
@@ -122,14 +123,14 @@ export const adminResources = {
     caseTitle: "Test case — {{title}}",
     addCase: "Thêm test",
     editCase: "Sửa test #{{id}}",
-    input: "Input",
-    output: "Expected output",
-    sample: "Sample",
+    input: "Dữ liệu vào",
+    output: "Kết quả mong đợi",
+    sample: "Test mẫu",
     order: "Thứ tự",
     saveCase: "Lưu test case",
     contentSize: "Kích thước nội dung",
-    markSample: "Đặt Sample",
-    unmarkSample: "Bỏ Sample",
+    markSample: "Đặt làm test mẫu",
+    unmarkSample: "Bỏ đánh dấu mẫu",
     removeCases: "Xóa {{count}} test case đã chọn?",
     removeCasesNote:
       "Các test case đã chọn sẽ bị xóa khỏi bài tập. Thao tác này không hoàn tác được.",
@@ -147,7 +148,7 @@ export const adminResources = {
     importing: "Đang import…",
     imported: "Đã thêm {{count}} test case.",
     previewNote:
-      "Các cặp được sắp theo tên. Có thể chỉnh Sample và thứ tự trước khi lưu; để trống thứ tự để tự nối cuối danh sách.",
+      "Các cặp được sắp theo tên. Có thể chỉnh loại test và thứ tự trước khi lưu; để trống thứ tự để tự nối cuối danh sách.",
     filename: "Tên cặp",
     bytes: "Dung lượng",
     previewContent: "Xem nội dung đầu file",
@@ -212,6 +213,7 @@ export const adminResources = {
     },
   },
   en: {
+    files: "files",
     authoredProblems: "My problems",
     allProblems: "All problems",
     problemScope: "List",

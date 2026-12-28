@@ -19,7 +19,17 @@ export default function TestCaseImportPanel({
   onSaved: () => Promise<void>;
   onClose: () => void;
 }) {
-  const { t } = useTranslation("admin");
+  const { t, i18n } = useTranslation("admin");
+  function bytes(n: number) {
+    const unit = n < 1024 ? 0 : n < 1024 * 1024 ? 1 : 2;
+    return (
+      (n / 1024 ** unit).toLocaleString(i18n.language, {
+        maximumFractionDigits: 2,
+      }) +
+      " " +
+      ["B", "KiB", "MiB"][unit]
+    );
+  }
   const [files, setFiles] = useState<File[]>([]);
   const [cases, setCases] = useState<
     (ImportCase & { isSample: boolean; order: string })[]
@@ -101,15 +111,19 @@ export default function TestCaseImportPanel({
         )}
       </div>
       {files.length > 0 && (
-        <p className="admin-note">
-          {files.length} file ·{" "}
-          {(
-            files.reduce((sum, file) => sum + file.size, 0) /
-            1024 /
-            1024
-          ).toFixed(2)}{" "}
-          MiB
-        </p>
+        <details open style={{ overflowWrap: "anywhere" }}>
+          <summary>
+            {files.length} {t("files")} ·{" "}
+            {bytes(files.reduce((sum, file) => sum + file.size, 0))}
+          </summary>
+          <ul style={{ maxHeight: 160, overflow: "auto" }}>
+            {files.map((file, i) => (
+              <li key={i}>
+                {file.name} · {bytes(file.size)}
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
       {invalid && (
         <p className="admin-error" role="alert">
@@ -166,8 +180,7 @@ export default function TestCaseImportPanel({
                       </details>
                     </td>
                     <td>
-                      {(item.inputBytes / 1024).toFixed(1)} /{" "}
-                      {(item.outputBytes / 1024).toFixed(1)} KiB
+                      {bytes(item.inputBytes)} / {bytes(item.outputBytes)}
                     </td>
                     <td>
                       <input
