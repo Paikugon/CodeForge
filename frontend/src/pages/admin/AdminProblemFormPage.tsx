@@ -16,6 +16,7 @@ import {
 import {
   createProblemRevision,
   getAdminProblem,
+  getTestCaseStatus,
   reviewProblem,
   type ProblemReviewAction,
 } from "../../api/admin";
@@ -91,7 +92,15 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
   const [tagIds, setTagIds] = useState<number[]>(
     problem?.tags.map((tag) => tag.id) ?? [],
   );
-  const [invalid, setInvalid] = useState("");
+  type Field =
+    "title" | "slug" | "tags" | "description" | "time" | "memory" | "spj";
+  const [invalid, setInvalid] = useState<{ tab: EditorTab; field: Field }>();
+  const fieldError = (field: Field) =>
+    invalid?.field === field && (
+      <span role="alert" className="admin-error">
+        {t(`validation.${field}`)}
+      </span>
+    );
   const [reading, setReading] = useState(0);
   const [saved, setSaved] = useState(false);
   useEffect(() => {
@@ -142,6 +151,14 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
     mutationFn: (action: ProblemReviewAction) =>
       reviewProblem(problem!.id, action, reviewVersion.current),
     onError: (error) => {
+      if (
+        error instanceof ApiError &&
+        (error.payload?.code ?? error.message) === "CODE_TEST_CASES_REQUIRED"
+      ) {
+        void client.invalidateQueries({
+          queryKey: ["admin", "test-case-status", String(problem?.id)],
+        });
+      }
       if (!(error instanceof ApiError) || ![404, 409].includes(error.status)) {
         return;
       }
@@ -169,6 +186,30 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
       setSaved(true);
     },
   });
+  const tests = useQuery({
+    queryKey: ["admin", "test-case-status", String(problem?.id)],
+    queryFn: ({ signal }) => getTestCaseStatus(String(problem!.id), signal),
+    enabled: !!problem && isOwner && isDraft && !problem.classroomId,
+    retry: false,
+  });
+  const resetReview = review.reset;
+  useEffect(() => {
+    const e = review.error;
+    if (
+      tests.data &&
+      tests.dataUpdatedAt >= review.submittedAt &&
+      tests.data.totalTestCases > 0 &&
+      e instanceof ApiError &&
+      (e.payload?.code ?? e.message) === "CODE_TEST_CASES_REQUIRED"
+    )
+      resetReview();
+  }, [
+    review.error,
+    review.submittedAt,
+    tests.dataUpdatedAt,
+    tests.data,
+    resetReview,
+  ]);
   const pending =
     mutation.isPending || review.isPending || revision.isPending || reading > 0;
   const fieldsDisabled = pending || !canEdit;
@@ -220,6 +261,7 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
             }}
           >
             {t(`tabs.${tab}`)}
+            {invalid?.tab === tab && " ⚠"}
           </button>
         ))}
       </div>
@@ -246,7 +288,7 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
               <button
                 type="button"
                 className="button"
-                disabled={pending}
+                disabled={pending || tests.data?.totalTestCases === 0}
                 onClick={() => startReview("submit-review")}
               >
                 {t("review.submit-review")}
@@ -262,6 +304,18 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
                 {t("review.withdraw-review")}
               </button>
             )}
+            {isOwner &&
+              isDraft &&
+              !problem.classroomId &&
+              tests.data?.totalTestCases === 0 && (
+                <span>{t("errors.CODE_TEST_CASES_REQUIRED")}</span>
+              )}
+            {isOwner &&
+              isAdmin &&
+              !problem.classroomId &&
+              (canReview || (!revisionOf && problem.status === "DRAFT")) && (
+                <small>{t("ownReview")}</small>
+              )}
             {(canReview ||
               (!problem.classroomId &&
                 isAdmin &&
@@ -354,34 +408,35 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
       <form
         className="admin-form"
         hidden={activeTab === "test-cases"}
+        onChange={() => setInvalid(undefined)}
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
           if (fieldsDisabled) return;
           const timeLimitMs = Number(time),
             memoryLimitMb = Number(memory);
-          const reject = (tab: typeof activeTab, field: string) => {
+          const reject = (tab: EditorTab, field: Field) => {
             setActiveTab(tab);
-            setInvalid("formInvalid");
+            setInvalid({ tab, field });
             setSaved(false);
             requestAnimationFrame(() =>
-              document.getElementById(field)?.focus(),
+              document.getElementById(`problem-${field}`)?.focus(),
             );
           };
           if (!title.trim() || title.trim().length > 255) {
-            reject("general", "problem-title");
+            reject("general", "title");
             return;
           }
           if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length > 255) {
-            reject("general", "problem-slug");
+            reject("general", "slug");
             return;
           }
           if (tagIds.length > 20) {
-            reject("general", `${tabPrefix}-general-tab`);
+            reject("general", "tags");
             return;
           }
           if (!description.trim() || description.length > 100_000) {
-            reject("statement", "problem-description");
+            reject("statement", "description");
             return;
           }
           if (
@@ -389,7 +444,7 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
             timeLimitMs < 1 ||
             timeLimitMs > 30_000
           ) {
-            reject("judging", "problem-time");
+            reject("judging", "time");
             return;
           }
           if (
@@ -397,14 +452,14 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
             memoryLimitMb < 1 ||
             memoryLimitMb > 1024
           ) {
-            reject("judging", "problem-memory");
+            reject("judging", "memory");
             return;
           }
           if ((spj && !source.trim()) || source.length > 65_536) {
-            reject("judging", "problem-spj");
+            reject("judging", "spj");
             return;
           }
-          setInvalid("");
+          setInvalid(undefined);
           setSaved(false);
           mutation.mutate({
             title: title.trim(),
@@ -431,6 +486,7 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
             <label>
               {t("problemTitle")}
               <input
+                aria-invalid={invalid?.field === "title"}
                 id="problem-title"
                 required
                 maxLength={255}
@@ -450,10 +506,12 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
                     );
                 }}
               />
+              {fieldError("title")}
             </label>
             <label>
               {t("slug")}
               <input
+                aria-invalid={invalid?.field === "slug"}
                 id="problem-slug"
                 required
                 maxLength={255}
@@ -462,6 +520,7 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
                 disabled={fieldsDisabled}
                 onChange={(event) => setSlug(event.target.value)}
               />
+              {fieldError("slug")}
             </label>
             <label>
               {t("difficulty")}
@@ -482,8 +541,9 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
               </select>
             </label>
           </div>
-          <fieldset disabled={fieldsDisabled}>
+          <fieldset id="problem-tags" tabIndex={-1} disabled={fieldsDisabled}>
             <legend>{t("tags")}</legend>
+            {fieldError("tags")}
             {tags.isPending ? (
               <span role="status" aria-label={t("loadingTags")}>
                 <SkeletonBlock className="skeleton--control" />
@@ -538,6 +598,7 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
               setReading((value) => value + (busy ? 1 : -1))
             }
           />
+          {fieldError("description")}
         </div>
         <div
           className="admin-form-panel"
@@ -550,6 +611,7 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
             <label>
               {t("time")}
               <input
+                aria-invalid={invalid?.field === "time"}
                 id="problem-time"
                 required
                 type="number"
@@ -560,10 +622,12 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
                 disabled={fieldsDisabled}
                 onChange={(event) => setTime(event.target.value)}
               />
+              {fieldError("time")}
             </label>
             <label>
               {t("memory")}
               <input
+                aria-invalid={invalid?.field === "memory"}
                 id="problem-memory"
                 required
                 type="number"
@@ -574,6 +638,7 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
                 disabled={fieldsDisabled}
                 onChange={(event) => setMemory(event.target.value)}
               />
+              {fieldError("memory")}
             </label>
           </div>
           <label className="admin-check">
@@ -600,12 +665,33 @@ function ProblemForm({ problem }: { problem?: ProblemDetail }) {
               }
             />
           )}
+          {spj && fieldError("spj")}
+          {spj && (
+            <details>
+              <summary>{t("checker")}</summary>
+              <p>{t("checkerHelp")}</p>
+              <pre style={{ overflow: "auto" }}>{`#include <stdio.h>
+#include <stdlib.h>
+#include <errno.h>
+#include <ctype.h>
+int main(int argc, char **argv) {
+    if (argc != 3) return 1;
+    FILE *in = fopen(argv[1], "r"), *out = fopen(argv[2], "r");
+    long long n;
+    char buf[64], *end;
+    if (!in || !out || fscanf(in, "%lld", &n) != 1 ||
+        fscanf(out, "%63s", buf) != 1) return 1;
+    errno = 0;
+    long long ans = strtoll(buf, &end, 10);
+    if (errno || end == buf || *end || ans != -n) return 1;
+    int ch;
+    while ((ch = fgetc(out)) != EOF)
+        if (!isspace(ch)) return 1;
+    return 0;
+}`}</pre>
+            </details>
+          )}
         </div>
-        {invalid && (
-          <p role="alert" className="admin-error">
-            {t(invalid)}
-          </p>
-        )}
         {mutation.isError && <AdminError error={mutation.error} />}
         {canEdit && (
           <div className="admin-actions admin-form-footer">

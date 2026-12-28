@@ -1,6 +1,20 @@
 export const adminResources = {
   vi: {
     files: "tệp",
+    ownReview:
+      "Quản trị viên được phép duyệt đề của mình. Hệ thống lưu người duyệt.",
+    checker: "Ví dụ C99 cho bài tìm số đối (|n| ≤ 10⁹)",
+    checkerHelp:
+      "GCC C99. argv[1] là đường dẫn tệp đầu vào, argv[2] là tệp kết quả của thí sinh. Trả 0 nếu đúng, 1 nếu sai. Ví dụ chỉ chấp nhận một số nguyên bằng −n.",
+    validation: {
+      title: "Tên bài phải có từ 1 đến 255 ký tự.",
+      slug: "Slug tối đa 255 ký tự, chỉ gồm chữ thường a–z và số, có thể nối các nhóm bằng dấu gạch ngang.",
+      tags: "Chọn tối đa 20 thẻ.",
+      description: "Nội dung đề không được trống và tối đa 100.000 ký tự.",
+      time: "Thời gian phải là số nguyên từ 1 đến 30.000 ms.",
+      memory: "Bộ nhớ phải là số nguyên từ 1 đến 1.024 MB.",
+      spj: "Mã SPJ không được trống và tối đa 65.536 ký tự.",
+    },
     authoredProblems: "Bài của tôi",
     allProblems: "Tất cả bài tập",
     problemScope: "Danh sách",
@@ -214,6 +228,20 @@ export const adminResources = {
   },
   en: {
     files: "files",
+    ownReview:
+      "Admins may review their own problems. The reviewer is recorded.",
+    checker: "C99 example for negating an integer (|n| ≤ 10⁹)",
+    checkerHelp:
+      "GCC C99. argv[1] is the input file path and argv[2] is the contestant output path. Return 0 for correct, 1 for incorrect. This example accepts exactly one integer equal to −n.",
+    validation: {
+      title: "Enter a title of 1–255 characters.",
+      slug: "Use up to 255 lowercase letters (a–z) and digits in the slug, with optional single hyphens between groups.",
+      tags: "Choose at most 20 tags.",
+      description: "Enter a nonblank statement of up to 100,000 characters.",
+      time: "Enter a whole number from 1 to 30,000 ms for the time limit.",
+      memory: "Enter a whole number from 1 to 1,024 MB for the memory limit.",
+      spj: "Enter nonblank SPJ code of up to 65,536 characters.",
+    },
     authoredProblems: "My problems",
     allProblems: "All problems",
     problemScope: "List",

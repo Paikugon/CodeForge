@@ -3,6 +3,7 @@
 [Mục lục và quy ước](../README.md)
 
 Gửi duyệt đề kho chung ở DRAFT hoặc REJECTED. Lấy `reviewToken` từ API authoring. Truyền UUID này qua `expectedReviewToken` khi xử lý để tránh thao tác lên lượt duyệt đã thay đổi. Khi từ chối, `reviewNote` bắt buộc và tối đa 2.000 ký tự. PROBLEM_MANAGER không được tự duyệt đề của mình.
+ADMIN có thể duyệt hoặc từ chối đề do chính mình gửi duyệt. Hệ thống lưu người xử lý trong `reviewedBy`. ADMIN cũng có thể xuất bản trực tiếp bản nháp gốc của mình.
 
 Với đề PUBLISHED, dùng ID bản chỉnh sửa cho các lần sửa và gửi duyệt. Khi được duyệt, đề công khai giữ ID gốc. Xem [quy trình chi tiết](../../problem-review.md).
 
