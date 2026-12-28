@@ -295,14 +295,6 @@
   font-size: 14px;
   line-height: 1.7;
 }
-.live-admin .button.danger,
-.admin-confirm .button.danger {
-  color: #b5435b;
-}
-html[data-theme="dark"] .live-admin .button.danger,
-html[data-theme="dark"] .admin-confirm .button.danger {
-  color: #efa6b2;
-}
 @media (max-width: 1000px) {
   .live-admin .admin-content-grid {
     grid-template-columns: minmax(0, 1fr);

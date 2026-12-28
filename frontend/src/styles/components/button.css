@@ -33,6 +33,21 @@
   background: var(--orange-dark);
   border-color: var(--orange-dark);
 }
+html[data-theme] .button.danger {
+  background: #b42336;
+  border-color: #b42336;
+  color: #fff;
+}
+html[data-theme] .button.danger:hover:enabled {
+  background: #941c2d;
+  border-color: #941c2d;
+}
+html[data-theme] .button.danger:disabled {
+  background: #76525a;
+  border-color: #76525a;
+  color: #fff;
+  opacity: 1;
+}
 .button.full {
   width: 100%;
 }

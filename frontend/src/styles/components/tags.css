@@ -375,16 +375,6 @@
   margin-top: -6px;
 }
 
-.button.danger {
-  background: #b63545;
-  border-color: #b63545;
-  color: white;
-}
-
-.button.danger:hover {
-  background: #9c2837;
-}
-
 .form-field > .tag-picker {
   display: block;
 }

@@ -93,7 +93,28 @@
 .cr nav button[aria-pressed="true"] {
   border-color: var(--orange);
 }
-.cr .danger,
+.cr button.danger {
+  color: #a51d31;
+  border-color: #e9a6af;
+  background: #fff3f4;
+}
+.cr button.danger:hover:enabled {
+  color: #a51d31;
+  background: #ffe1e5;
+}
+html[data-theme="dark"] .cr button.danger {
+  color: #ffb9c1;
+  border-color: #93505b;
+  background: #38202c;
+}
+html[data-theme="dark"] .cr button.danger:hover:enabled {
+  color: #ffb9c1;
+  background: #522735;
+}
+.cr button.danger:disabled {
+  opacity: 0.85;
+  filter: grayscale(0.8);
+}
 .cr [role="alert"] {
   color: #df4858;
 }
