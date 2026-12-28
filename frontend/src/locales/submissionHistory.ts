@@ -2,7 +2,7 @@ export const submissionHistoryResources = {
   vi: {
     title: "Lịch sử bài nộp",
     description: "Xem kết quả chấm và mở từng bài nộp để xem chi tiết.",
-    all: "Tất cả bài nộp",
+    all: "Bài nộp công khai",
     mine: "Bài nộp của tôi",
     problemId: "Mã bài tập",
     problemPlaceholder: "Tất cả bài tập",
@@ -71,7 +71,7 @@ export const submissionHistoryResources = {
   en: {
     title: "Submission history",
     description: "Review judge results and open a submission for details.",
-    all: "All submissions",
+    all: "Public submissions",
     mine: "My submissions",
     problemId: "Problem ID",
     problemPlaceholder: "All problems",
@@ -82,7 +82,7 @@ export const submissionHistoryResources = {
     refresh: "Refresh",
     invalidProblem: "Problem ID must be a valid positive integer.",
     allFilterNote:
-      "All submissions currently supports filtering by problem ID.",
+      "Public submissions currently support filtering by problem ID.",
     newest: "Newest first",
     count: "{{count}} submissions",
     loading: "Loading submissions…",
