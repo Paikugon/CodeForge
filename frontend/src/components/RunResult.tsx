@@ -38,7 +38,7 @@ export default function RunResult({ result }: { result: RunCodeResponse }) {
   const { t } = useTranslation();
 
   if (result.resultCode === null) {
-    const log = result.compileOutput;
+    const log = result.compileOutput?.replace(/\/judger\/run\/[^/\n]+\//g, "");
     const diagnostic = log ? summarizeCompilerOutput(log) : undefined;
 
     return (
@@ -67,12 +67,12 @@ export default function RunResult({ result }: { result: RunCodeResponse }) {
 
   const metrics = [
     {
-      label: "Time",
+      label: t("submissionDetail.executionTime"),
       value:
         result.executionTimeMs === null ? "—" : `${result.executionTimeMs} ms`,
     },
     {
-      label: "Memory",
+      label: t("submissionDetail.memory"),
       value: result.memoryUsedKb === null ? "—" : `${result.memoryUsedKb} KB`,
     },
   ];
@@ -80,12 +80,28 @@ export default function RunResult({ result }: { result: RunCodeResponse }) {
   return (
     <section className="live-run-result" aria-live="polite">
       <div className="live-run-output">
-        <h4>Output</h4>
+        <h4>{t("submissionDetail.actualOutput")}</h4>
+        {result.resultCode !== 0 && (
+          <p role="status">
+            {t(
+              "submissionDetail.verdict." +
+                ({ 1: "TLE", 2: "TLE", 3: "MLE", 4: "RE", 5: "SE" }[
+                  result.resultCode
+                ] ?? "WA"),
+            )}{" "}
+            {result.exitCode != null &&
+              " · " + t("problemDetail.exitCode") + " " + result.exitCode}
+          </p>
+        )}
 
         {result.stdout !== null && result.stdout !== "" ? (
-          <pre>{result.stdout}</pre>
+          <pre>
+            {result.resultCode === 0
+              ? result.stdout
+              : result.stdout.replace(/\/judger\/run\/[^/\n]+\//g, "")}
+          </pre>
         ) : (
-          <p className="live-no-output">No output.</p>
+          <p className="live-no-output">{t("submissionDetail.emptyOutput")}</p>
         )}
       </div>
       <dl className="live-run-metrics">

@@ -216,6 +216,22 @@
   white-space: pre-wrap;
   margin: 0;
 }
+.ws-content .live-run-result {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.ws-content .live-run-output h4 {
+  margin: 0 0 6px;
+}
+.ws-content .live-run-metrics {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 320px;
+  margin: 10px 0 0;
+}
+.ws-content .live-run-metrics dd {
+  margin-top: 2px;
+}
 .ws-samples {
   display: flex;
   flex-wrap: wrap;

@@ -104,6 +104,24 @@ export default function ProblemWorkspace(p: Props) {
     refetchInterval: (q) => (judging(q.state.data) ? 2000 : false),
   });
   const result = detail.data;
+  const finishedId = result && !judging(result) ? result.id : undefined;
+  useEffect(() => {
+    if (!finishedId) return;
+    for (const queryKey of [
+      ["auth", "me"],
+      ["public-profile"],
+      ["profile"],
+      ["problem"],
+      ["problems"],
+      ["workspace", p.scope, "history"],
+    ]) {
+      void client.invalidateQueries({ queryKey });
+    }
+  }, [client, finishedId, p.scope]);
+
+  const submittedCode =
+    result?.sourceCode ??
+    (submit.data?.id === id ? submit.variables?.sourceCode : undefined);
   const busy = run.isPending || submit.isPending;
   const disabled = busy || p.open === false || !sourceCode.trim();
   const toggle = t(expanded ? "problemDetail.restore" : "problemDetail.expand");
@@ -255,7 +273,11 @@ export default function ProblemWorkspace(p: Props) {
                   <textarea
                     spellCheck={false}
                     aria-label={t("problemDetail.input")}
-                    placeholder={t("problemDetail.input")}
+                    placeholder={t(
+                      samples.length
+                        ? "problemDetail.sampleHint"
+                        : "problemDetail.input",
+                    )}
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
                   />
@@ -284,9 +306,17 @@ export default function ProblemWorkspace(p: Props) {
                 </button>
               ) : result ? (
                 <>
+                  {(result.language.toLowerCase() !== language ||
+                    submittedCode !== sourceCode) && (
+                    <div role="status">{t("problemDetail.previousCode")}</div>
+                  )}
                   <div className="ws-row">
                     <strong className={result.verdict === "AC" ? "ws-ac" : ""}>
-                      {result.verdict ?? result.status}
+                      {result.verdict
+                        ? result.verdict +
+                          " · " +
+                          t("submissionDetail.verdict." + result.verdict)
+                        : t("submissionDetail.status." + result.status)}
                     </strong>
                     {p.detailLink ? (
                       <Link to={p.detailLink(id)}>#{id} ↗</Link>
@@ -306,11 +336,34 @@ export default function ProblemWorkspace(p: Props) {
                       <span>{result.memoryUsedKb} KB</span>
                     )}
                   </div>
-                  <pre>
-                    {result.compileOutput ||
-                      result.errorMessage ||
-                      result.failedOutput}
-                  </pre>
+                  {result.compileOutput && (
+                    <div>
+                      {t("submissionDetail.compileOutput")}
+                      <pre>
+                        {result.compileOutput.replace(
+                          /\/judger\/run\/[^/\n]+\//g,
+                          "",
+                        )}
+                      </pre>
+                    </div>
+                  )}
+                  {result.errorMessage && (
+                    <div>
+                      {t("submissionDetail.errorMessage")}
+                      <pre>
+                        {result.errorMessage.replace(
+                          /\/judger\/run\/[^/\n]+\//g,
+                          "",
+                        )}
+                      </pre>
+                    </div>
+                  )}
+                  {result.failedOutput && (
+                    <div>
+                      {t("submissionDetail.actualOutput")}
+                      <pre>{result.failedOutput}</pre>
+                    </div>
+                  )}
                 </>
               ) : (
                 t("submissionDetail.loading")
@@ -338,6 +391,14 @@ export default function ProblemWorkspace(p: Props) {
             className="button"
             disabled={disabled}
             onClick={() => {
+              if (
+                input === "" &&
+                samples.some((sample) => sample.input) &&
+                !window.confirm(t("problemDetail.emptyInput"))
+              ) {
+                setTab("input");
+                return;
+              }
               setTab("output");
               run.mutate({ language, sourceCode, input });
             }}

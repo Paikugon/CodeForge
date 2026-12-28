@@ -1,5 +1,11 @@
 export const problemDetailResources = {
   vi: {
+    exitCode: "Mã thoát",
+    previousCode:
+      "Kết quả này thuộc bài nộp có mã nguồn hoặc ngôn ngữ khác với trình soạn thảo.",
+    sampleHint: "Chọn ví dụ ở trên hoặc nhập dữ liệu vào.",
+    emptyInput:
+      "Dữ liệu vào đang trống. Nếu chương trình cần đọc dữ liệu, hãy bấm Hủy để chọn ví dụ hoặc tự nhập. Vẫn chạy với đầu vào trống?",
     back: "Danh sách bài tập",
     statement: "Đề bài",
     history: "Lịch sử",
@@ -24,7 +30,7 @@ export const problemDetailResources = {
     submitError: "Không thể nộp bài.",
     codeEditor: {
       code: "Mã nguồn",
-      language: "Ngôn ngữ",
+      language: "Ngôn ngữ lập trình",
       run: "Chạy",
       submit: "Gửi",
       submitting: "Đang gửi...",
@@ -41,6 +47,12 @@ export const problemDetailResources = {
     },
   },
   en: {
+    exitCode: "Exit code",
+    previousCode:
+      "This submission uses different code or a different language from the editor.",
+    sampleHint: "Choose an example above or enter your own input.",
+    emptyInput:
+      "Input is empty. If your program reads input, cancel to choose an example or enter data. Run with empty input?",
     back: "Back to problems",
     statement: "Description",
     history: "History",
@@ -65,7 +77,7 @@ export const problemDetailResources = {
     submitError: "Unable to submit the solution.",
     codeEditor: {
       code: "Code",
-      language: "Language",
+      language: "Programming language",
       run: "Run",
       submit: "Submit",
       submitting: "Submitting...",

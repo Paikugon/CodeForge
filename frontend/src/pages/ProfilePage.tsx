@@ -66,7 +66,7 @@ function DifficultySummary({
           : await getUserSolvedProblems(profile.id, params, signal);
         return result.totalElements;
       },
-      staleTime: 60_000,
+      staleTime: 0,
       refetchOnWindowFocus: false,
       retry: false,
     })),
@@ -166,7 +166,7 @@ function ProfileProblems({
         signal,
       );
     },
-    staleTime: 30_000,
+    staleTime: 0,
     retry: false,
     refetchOnWindowFocus: false,
   });
@@ -576,7 +576,7 @@ export default function ProfilePage({ own = false }: { own?: boolean }) {
       own ? getMyProfile(signal) : getUserProfile(parsedId!, signal),
     enabled: valid && (!own || hasToken),
     retry: false,
-    staleTime: 60_000,
+    staleTime: 0,
     refetchOnWindowFocus: false,
   });
   const status =
