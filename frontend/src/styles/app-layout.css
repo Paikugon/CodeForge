@@ -1126,3 +1126,37 @@ h3,
   color: var(--muted);
   font-size: 13px;
 }
+
+@media (max-width: 600px) {
+  .app-shell .topbar {
+    gap: 6px;
+    padding-inline: 10px;
+    height: auto;
+    min-height: 64px;
+  }
+  .topbar .breadcrumb strong {
+    display: none;
+  }
+  .topbar .header-actions,
+  .topbar .header-account {
+    min-width: 0;
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .topbar .header-account > .header-profile-link {
+    max-width: 20vw;
+    min-width: 0;
+  }
+  .topbar .live-language label {
+    font-size: 0;
+  }
+  .topbar .live-language select {
+    font-size: 12px;
+    max-width: 88px;
+    padding: 0 3px;
+  }
+  .app-shell .header-actions .button {
+    padding-inline: 8px;
+  }
+}
