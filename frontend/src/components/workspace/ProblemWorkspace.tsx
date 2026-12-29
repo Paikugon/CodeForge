@@ -1,6 +1,7 @@
 import { formatDate } from "../../utils/classroom";
 import { useEffect, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ApiError } from "../../api/http";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import {
@@ -71,6 +72,11 @@ const labels = { cpp: "C++ 20", java: "Java 21", python: "Python 3" };
 
 export default function ProblemWorkspace(p: Props) {
   const { t } = useTranslation();
+  function judgeError(error: Error) {
+    return error instanceof ApiError && error.status === 429 && error.retryAfterSeconds
+      ? t("submissionDetail.cooldown", { seconds: error.retryAfterSeconds })
+      : p.error(error);
+  }
   const client = useQueryClient();
   const { language, sourceCode, failed, update } = useCodeDraft(
     p.scope,
@@ -288,7 +294,7 @@ export default function ProblemWorkspace(p: Props) {
                 ) : stale ? (
                   t("problemDetail.changed")
                 ) : run.error ? (
-                  <div role="alert">{p.error(run.error)}</div>
+                  <div role="alert">{judgeError(run.error)}</div>
                 ) : run.data ? (
                   <RunResult result={run.data} />
                 ) : (
@@ -297,7 +303,7 @@ export default function ProblemWorkspace(p: Props) {
               ) : submit.isPending ? (
                 t("problemDetail.codeEditor.submitting")
               ) : submit.error ? (
-                <div role="alert">{p.error(submit.error)}</div>
+                <div role="alert">{judgeError(submit.error)}</div>
               ) : !id ? (
                 t("problemDetail.empty")
               ) : detail.error ? (

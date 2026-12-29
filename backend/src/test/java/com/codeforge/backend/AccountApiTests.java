@@ -29,7 +29,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "spring.datasource.url=jdbc:h2:mem:accounts;MODE=PostgreSQL;DB_CLOSE_DELAY=-1")
+        properties = {"spring.datasource.url=jdbc:h2:mem:accounts;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
+                "app.judge.run-cooldown-seconds=30"})
 // Hibernate creates the H2 schema without the timestamp defaults from V1.
 @Sql(executionPhase = Sql.ExecutionPhase.BEFORE_TEST_CLASS, statements = {
         "alter table users alter column created_at set default current_timestamp",
@@ -290,6 +291,23 @@ class AccountApiTests {
         assertEquals(101, result.get("queued").asInt());
         assertEquals(101, jdbc.queryForObject("select count(*) from submissions where status='PENDING'", Integer.class));
     }
+
+    @Test
+    void cooldownSharesRunAcrossContextsAndLeavesSubmitAvailable() throws Exception {
+        var body = Map.of("language", "cpp", "sourceCode", "main");
+        call(404, "POST", "/problems/999999/run", body, token);
+        var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port
+                + "/api/assignments/1/problems/1/run")).header("Authorization", "Bearer " + token)
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(body))).build();
+        var response = CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+        assertEquals(429, response.statusCode());
+        assertTrue(response.headers().firstValueAsLong("Retry-After").orElseThrow() > 0);
+        call(404, "POST", "/problems/999999/run", body, null);
+        call(429, "POST", "/problems/999999/run", body, null);
+        enqueue();
+    }
+
     @Test
     void deferredRejudgeSurvivesErrorAndExpiredFinalLease() throws Exception {
         long submission = enqueue();

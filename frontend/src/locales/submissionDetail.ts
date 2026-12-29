@@ -1,5 +1,6 @@
 export const submissionDetailResources = {
   vi: {
+    cooldown: "Vui lòng thử lại sau {{seconds}} giây.",
     rejudge: "Chấm lại",
     confirmRejudge:
       "Chấm lại bài #{{id}}? Kết quả cũ sẽ bị xóa ngay cả khi lần chấm mới gặp lỗi.",
@@ -79,6 +80,7 @@ export const submissionDetailResources = {
     },
   },
   en: {
+    cooldown: "Try again in {{seconds}} seconds.",
     rejudge: "Rejudge",
     confirmRejudge:
       "Rejudge submission #{{id}}? The previous result will be cleared even if judging fails.",

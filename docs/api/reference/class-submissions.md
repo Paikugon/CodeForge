@@ -45,6 +45,10 @@ Các bộ lọc kết hợp theo phép giao, bao gồm mọi trang. ID phải d�
 
 HTTP 200 trả về ví dụ `{"queued":12,"deferred":1,"pending":2}`. Hệ thống xóa kết quả cũ của 12 bài và xếp hàng chấm lại, bỏ kết quả của 1 bài đang chấm khi lượt hiện tại kết thúc rồi chấm lại, giữ nguyên 2 bài đã chờ sẵn. Kết quả cũ không được khôi phục nếu chấm lỗi. Việc sửa đề hoặc đồng bộ test không tự kích hoạt chấm lại.
 
+## Giới hạn tần suất
+
+Mặc định mỗi tài khoản được gửi bài cách nhau 5 giây và chạy thử cách nhau 2 giây. Hai hạn mức độc lập, dùng chung giữa Practice và Assignment trên từng backend. Chạy thử ẩn danh dùng IP kết nối. Yêu cầu POST được tính trước khi kiểm tra nội dung. Khi nhận HTTP 429 `CODE_JUDGE_COOLDOWN`, đợi số giây trong header `Retry-After`. Cấu hình bằng `JUDGE_SUBMIT_COOLDOWN_SECONDS` và `JUDGE_RUN_COOLDOWN_SECONDS`, đặt 0 để tắt từng hạn mức.
+
 ## Ví dụ request
 
 ### Chạy thử
