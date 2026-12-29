@@ -1,5 +1,7 @@
 package com.codeforge.backend.submission.service;
 
+import com.codeforge.backend.submission.dto.BulkRejudgeRequest;
+import com.codeforge.backend.submission.dto.BulkRejudgeResult;
 import com.codeforge.backend.problem.service.RunCodeService;
 import com.codeforge.backend.problem.model.Problem;
 import com.codeforge.backend.assignment.model.Assignment;
@@ -133,6 +135,12 @@ public class ClassSubmissionService {
     public void rejudge(long room, long id, long user) {
         access.requireManager(room, user);
         responses.requeue(submissions.lockAssignment(room, id).orElseThrow(ClassSubmissionService::missing));
+    }
+
+    @Transactional
+    public BulkRejudgeResult bulk(long room, long user, BulkRejudgeRequest request) {
+        access.requireManager(room, user);
+        return responses.bulk(room, request);
     }
 
     private static ResponseStatusException missing() {

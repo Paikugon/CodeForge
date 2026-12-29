@@ -49,6 +49,24 @@ public interface SubmissionRepository
             + "where link.id = s.assignmentProblemId and a.classroomId = :room)")
     Optional<Submission> lockAssignment(long room, long id);
 
+    @Query("select coalesce(max(s.id), 0) from Submission s")
+    long lastSubmissionId();
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select s from Submission s where s.id > :after and s.id <= :last
+            and (:problem is null or s.problemId = :problem)
+            and (:selected = false or s.id in :ids)
+            and ((:room is null and s.context = PRACTICE)
+              or (s.context = ASSIGNMENT and exists (
+                select 1 from AssignmentProblem link join Assignment a on a.id = link.assignmentId
+                where link.id = s.assignmentProblemId and a.classroomId = :room
+                and (:assignment is null or a.id = :assignment))))
+            order by s.id
+            """)
+    List<Submission> lockBatch(Long room, Long assignment, Long problem, boolean selected,
+                               Collection<Long> ids, long after, long last, Pageable page);
+
     boolean existsByProblemId(long problemId);
 
     @Query("""

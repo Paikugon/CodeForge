@@ -158,6 +158,8 @@ export default function SubmissionHistoryPage() {
             data &&
             !forbidden && (
               <HistoryTable
+                key={search.toString()}
+                batch={!mine && user?.role === "ADMIN" ? { path: "/submissions", problemId } : undefined}
                 data={data}
                 page={page}
                 fetching={query.isFetching}

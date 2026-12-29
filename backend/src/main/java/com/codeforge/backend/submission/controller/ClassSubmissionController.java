@@ -1,5 +1,7 @@
 package com.codeforge.backend.submission.controller;
 
+import com.codeforge.backend.submission.dto.BulkRejudgeRequest;
+import com.codeforge.backend.submission.dto.BulkRejudgeResult;
 import com.codeforge.backend.problem.dto.RunCodeRequest;
 import com.codeforge.backend.problem.dto.RunCodeResponse;
 import com.codeforge.backend.common.pagination.PaginationValidator;
@@ -47,6 +49,12 @@ public class ClassSubmissionController {
                 size == null ? 20 : Integer.parseInt(size));
         if (pageable.getOffset() > Integer.MAX_VALUE) throw new IllegalArgumentException("CODE_INVALID_PAGE_PARAMETER");
         return service.history(classroomId, assignmentId, Long.parseLong(jwt.getSubject()), userId, problemId, pageable);
+    }
+
+    @PostMapping("/classrooms/{classroomId}/submissions/rejudge")
+    public BulkRejudgeResult bulk(@PathVariable long classroomId, @AuthenticationPrincipal Jwt jwt,
+                                  @Valid @RequestBody BulkRejudgeRequest request) {
+        return service.bulk(classroomId, Long.parseLong(jwt.getSubject()), request);
     }
 
     @PostMapping("/classrooms/{classroomId}/submissions/{id}/rejudge")

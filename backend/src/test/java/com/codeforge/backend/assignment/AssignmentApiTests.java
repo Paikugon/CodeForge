@@ -289,6 +289,13 @@ class AssignmentApiTests {
         assertEquals(0, grade.at("/problems/0/usedAttempts").asInt());
         assertEquals(0, submissions.usedAttempts(result.get("assignmentProblemId").asLong(), learnerId));
         call(204, "PATCH", classroom + "/members/" + otherId + "/role", Map.of("role", "TEACHER"), owner);
+        String bulk = classroom + "/submissions/rejudge";
+        var scope = Map.of("assignmentId", Long.parseLong(path.substring(path.lastIndexOf('/') + 1)));
+        call(403, "POST", bulk, scope, learner);
+        call(404, "POST", "/submissions/rejudge", Map.of("ids", java.util.List.of(id)), other);
+        assertEquals(1, call(200, "POST", bulk, scope, other).get("queued").asInt());
+        assertEquals(0, submissions.usedAttempts(result.get("assignmentProblemId").asLong(), learnerId));
+        jdbc.update("update submissions set status='COMPLETED', verdict='AC' where id=?", id);
         call(204, "POST", endpoint, null, other);
         assertEquals(1, submissions.count());
     }

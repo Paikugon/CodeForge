@@ -1,0 +1,1 @@
+ALTER TABLE submissions ADD COLUMN rejudge_requested BOOLEAN NOT NULL DEFAULT FALSE;

@@ -1,3 +1,4 @@
+import { BulkRejudge, type BatchScope } from "./BulkRejudge";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -150,7 +151,9 @@ export function HistoryTable({
   fetching,
   onPageChange,
   room,
+  batch,
 }: {
+  batch?: BatchScope;
   data: Page<HistoryItem>;
   page: number;
   filtered: boolean;
@@ -160,6 +163,7 @@ export function HistoryTable({
 }) {
   const { t, i18n } = useTranslation("submissionHistory");
   const { t: classT } = useTranslation("classroom");
+  const [selected, setSelected] = useState<number[]>([]);
   const outOfRange = Boolean(data && page > 0 && data.content.length === 0);
   const hasActive = data?.content.some(
     (item) => item.status === "PENDING" || item.status === "JUDGING",
@@ -177,6 +181,13 @@ export function HistoryTable({
   );
   return (
     <>
+      {batch && data.content.length > 0 && (
+        <BulkRejudge
+          scope={batch}
+          ids={selected.filter(id => data.content.some(row => row.id === id))}
+          clear={() => setSelected([])}
+        />
+      )}
       <div className="history-list-heading">
         <strong>{t("count", { count: data.totalElements })}</strong>
         <span>{t("newest")}</span>
@@ -224,6 +235,13 @@ export function HistoryTable({
       >
         <thead>
           <tr>
+            {batch && (
+              <th scope="col">
+                <input type="checkbox" aria-label={t("selectPage")}
+                  checked={!!data.content.length && data.content.every(row => selected.includes(row.id))}
+                  onChange={e => setSelected(e.target.checked ? data.content.map(row => row.id) : [])} />
+              </th>
+            )}
             {(
               [
                 "id",
@@ -245,7 +263,7 @@ export function HistoryTable({
         <tbody>
           {data.content.length === 0 ? (
             <tr>
-              <td colSpan={8} className="history-empty-cell">
+              <td colSpan={batch ? 9 : 8} className="history-empty-cell">
                 <FileClock size={30} aria-hidden="true" />
                 <h2>
                   {t(
@@ -279,6 +297,14 @@ export function HistoryTable({
               const createdAt = new Date(item.createdAt);
               return (
                 <TableRow key={item.id} className="table-link-row">
+                  {batch && (
+                    <td>
+                      <input className="row-action" type="checkbox" aria-label={t("selectSubmission", { id: item.id })}
+                        checked={selected.includes(item.id)}
+                        onChange={() => setSelected(previous => previous.includes(item.id)
+                          ? previous.filter(id => id !== item.id) : [...previous, item.id])} />
+                    </td>
+                  )}
                   <td>
                     {"assignmentId" in item ? (
                       <button

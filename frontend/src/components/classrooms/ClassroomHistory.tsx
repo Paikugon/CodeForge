@@ -87,6 +87,8 @@ export function ClassroomHistory({
           )}
 
           <HistoryTable
+            key={path + "?" + params}
+            batch={canEditClassroom(room) ? { path, assignmentId: task?.id, problemId } : undefined}
             data={query.data}
             page={page}
             filtered={!!problemId}

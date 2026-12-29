@@ -310,3 +310,11 @@ html[data-theme="dark"] .live-submission-history .history-filter-error {
   color: var(--muted);
   white-space: nowrap;
 }
+
+.history-batch {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-block: 1rem;
+}

@@ -28,11 +28,22 @@ Thống kê công khai gồm tổng lượt nộp, tỷ lệ chấp nhận của
 | Nộp lời giải trong bài tập | `POST /api/assignments/{assignmentId}/problems/{problemId}/submissions` | STUDENT được giao | — | 201 `SubmissionResponse` |
 | Lịch sử theo lớp | `GET /api/classrooms/{classroomId}/submissions` | Thành viên lớp | `assignmentId`, `userId`, `problemId`, `page`, `size` | 200 `Page<ClassSubmissionSummary>` |
 | Chi tiết lượt nộp trong lớp | `GET /api/classrooms/{classroomId}/submissions/{id}` | Thành viên lớp | — | 200 `SubmissionResponse` |
+| Chấm lại hàng loạt | `POST /api/classrooms/{classroomId}/submissions/rejudge` | OWNER hoặc TEACHER của lớp đang hoạt động | — | 200 `BulkRejudgeResult` |
 | Chấm lại một bài | `POST /api/classrooms/{classroomId}/submissions/{id}/rejudge` | OWNER hoặc TEACHER của lớp đang hoạt động | — | 204 |
+
+## Chấm lại một bài
 
 Không gửi body. Giữ nguyên số thứ tự, trạng thái nộp muộn và việc lượt nộp ban đầu có tính vào hạn mức hay không. Chỉ chấm lại bài `COMPLETED` hoặc `FAILED`. Nếu bài đang chờ hoặc đang chấm, API trả 409 `CODE_SUBMISSION_ALREADY_QUEUED`.
 
 HTTP 204 xác nhận bài đã vào hàng đợi. Đọc lại chi tiết theo ID cũ. Kết quả trước bị xóa ngay, kể cả khi lần chấm mới thất bại. Worker dùng bộ test đang hoạt động khi bắt đầu chấm.
+
+## Chấm lại hàng loạt
+
+Chỉ áp dụng trong lớp trên đường dẫn. Gửi ít nhất một trong ba trường `assignmentId`, `problemId`, `ids`. Gửi `problemId` riêng sẽ chọn đề đó trong **mọi bài giao của lớp**. Ví dụ `{"assignmentId":7,"problemId":42}` giới hạn phạm vi ở đề 42 của bài giao 7. Hạn mức lượt nộp vẫn được giữ nguyên.
+
+Các bộ lọc kết hợp theo phép giao, bao gồm mọi trang. ID phải dương. Nếu gửi `ids`, danh sách phải có từ 1 đến 100 ID khác nhau. Nếu có ID lượt nộp không tồn tại hoặc nằm ngoài phạm vi, toàn bộ yêu cầu bị hủy với HTTP 404. Không gửi bộ lọc nào sẽ nhận HTTP 400.
+
+HTTP 200 trả về ví dụ `{"queued":12,"deferred":1,"pending":2}`. Hệ thống xóa kết quả cũ của 12 bài và xếp hàng chấm lại, bỏ kết quả của 1 bài đang chấm khi lượt hiện tại kết thúc rồi chấm lại, giữ nguyên 2 bài đã chờ sẵn. Kết quả cũ không được khôi phục nếu chấm lỗi. Việc sửa đề hoặc đồng bộ test không tự kích hoạt chấm lại.
 
 ## Ví dụ request
 

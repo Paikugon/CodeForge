@@ -243,6 +243,70 @@ class AccountApiTests {
         assertEquals("AC", jdbc.queryForObject("select verdict from submissions", String.class));
     }
 
+    @Test
+    void bulkRejudgeScopesAndDefersRunningJobs() throws Exception {
+        var problem = publish();
+        var body = Map.of("problemId", problem, "language", "cpp", "sourceCode", "main");
+        for (int i = 0; i < 3; i++) call(201, "POST", "/submissions", body, token);
+        var done = queue.claim().orElseThrow();
+        queue.complete(done, WA, null, null);
+        var running = queue.claim().orElseThrow();
+        var manager = admin();
+        String path = "/submissions/rejudge";
+        var scope = Map.of("problemId", problem);
+        call(403, "POST", path, scope, token);
+        call(400, "POST", path, Map.of(), manager);
+        call(400, "POST", path, Map.of("ids", java.util.List.of()), manager);
+        call(404, "POST", path, Map.of("ids", java.util.List.of(done.id(), Long.MAX_VALUE)), manager);
+        var result = call(200, "POST", path, scope, manager);
+        for (String key : java.util.List.of("queued", "pending", "deferred"))
+            assertEquals(1, result.get(key).asInt());
+        queue.complete(running, WA, "obsolete", null);
+        assertFalse(queue.complete(running, WA, null, null));
+        assertEquals(3, jdbc.queryForObject("select count(*) from submissions where status='PENDING' and verdict is null", Integer.class));
+        for (int i = 0; i < 3; i++) queue.complete(queue.claim().orElseThrow(), WA, null, null);
+        assertEquals(1, call(200, "POST", path, Map.of("ids", java.util.List.of(done.id())), manager).get("queued").asInt());
+    }
+
+    @Test
+    void concurrentWorkersClaimEachSubmissionOnce() throws Exception {
+        var body = Map.of("problemId", publish(), "language", "cpp", "sourceCode", "main");
+        for (int i = 0; i < 101; i++) call(201, "POST", "/submissions", body, token);
+        var claimed = java.util.concurrent.ConcurrentHashMap.<Long>newKeySet();
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(4)) {
+            var tasks = new java.util.ArrayList<java.util.concurrent.Future<?>>();
+            for (int i = 0; i < 4; i++) tasks.add(pool.submit(() -> {
+                while (true) {
+                    var job = queue.claim();
+                    if (job.isEmpty()) return;
+                    assertTrue(claimed.add(job.get().id()));
+                    assertTrue(queue.complete(job.get(), WA, null, null));
+                }
+            }));
+            for (var task : tasks) task.get(30, java.util.concurrent.TimeUnit.SECONDS);
+        }
+        assertEquals(101, claimed.size());
+        var result = call(200, "POST", "/submissions/rejudge", Map.of("problemId", body.get("problemId")), admin());
+        assertEquals(101, result.get("queued").asInt());
+        assertEquals(101, jdbc.queryForObject("select count(*) from submissions where status='PENDING'", Integer.class));
+    }
+    @Test
+    void deferredRejudgeSurvivesErrorAndExpiredFinalLease() throws Exception {
+        long submission = enqueue();
+        var scope = Map.of("ids", java.util.List.of(submission));
+        var manager = admin();
+        var job = queue.claim().orElseThrow();
+        call(200, "POST", "/submissions/rejudge", scope, manager);
+        queue.fail(job, new IllegalArgumentException());
+        var next = queue.claim().orElseThrow();
+        call(200, "POST", "/submissions/rejudge", scope, manager);
+        jdbc.update("update submissions set judge_lease_until=current_timestamp, judge_attempts=3");
+        assertEquals(1, queue.recoverExpired());
+        assertFalse(queue.complete(next, WA, null, null));
+        assertTrue(queue.complete(queue.claim().orElseThrow(), WA, null, null));
+        assertEquals(1, jdbc.queryForObject("select judge_attempts from submissions", Integer.class));
+    }
+
     private long enqueue() throws Exception {
         return call(201, "POST", "/submissions", Map.of("problemId", publish(), "language", "cpp",
                 "sourceCode", "main"), token).get("id").asLong();

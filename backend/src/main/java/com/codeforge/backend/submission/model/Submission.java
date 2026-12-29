@@ -102,6 +102,23 @@ public class Submission {
 
     private Boolean originalAttemptCharged;
     private int judgeAttempts;
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    private boolean rejudgeRequested;
+
+    public void requestRejudgeAfterCurrentAttempt() {
+        if (status != SubmissionStatus.JUDGING) throw new IllegalStateException();
+        rejudgeRequested = true;
+    }
+
+    public boolean restartIfRequested(OffsetDateTime now) {
+        if (!rejudgeRequested) return false;
+        rejudgeRequested = false;
+        judgeAttempts = 0;
+        judgeStartedAt = null;
+        testCaseDirectoryId = null;
+        finishJudging(SubmissionStatus.PENDING, null, now);
+        return true;
+    }
 
     public void requeueForJudging(OffsetDateTime now) {
         if (status != SubmissionStatus.COMPLETED && status != SubmissionStatus.FAILED) {

@@ -54,6 +54,7 @@ public class JudgeQueueService {
         var current = submissions.lockCurrentAttempt(job.id(), job.token());
         if (current.isEmpty()) return false;
         var s = current.get();
+        if (s.restartIfRequested(now())) return true;
         s.setVerdict(result.verdict());
         s.setExecutionTimeMs(result.executionTimeMs());
         s.setMemoryUsedKb(result.memoryUsedKb());
@@ -70,6 +71,7 @@ public class JudgeQueueService {
 
     public void fail(JudgeJob job, RuntimeException error) {
         submissions.lockCurrentAttempt(job.id(), job.token()).ifPresent(s -> {
+            if (s.restartIfRequested(now())) return;
             boolean transientError = error instanceof ResourceAccessException
                     || error instanceof HttpServerErrorException;
             if (transientError && s.getJudgeAttempts() < settings.maxAttempts()) {
@@ -84,8 +86,11 @@ public class JudgeQueueService {
     public int recoverExpired() {
         return jdbc.update("""
                 update submissions
-                set status = case when judge_attempts >= ? then 'FAILED' else 'PENDING' end,
-                    error_message = case when judge_attempts >= ? then ? else null end,
+                set judge_attempts = case when rejudge_requested then 0 else judge_attempts end,
+                    rejudge_requested = false,
+                    test_case_directory_id = case when rejudge_requested then null else test_case_directory_id end,
+                    status = case when not rejudge_requested and judge_attempts >= ? then 'FAILED' else 'PENDING' end,
+                    error_message = case when not rejudge_requested and judge_attempts >= ? then ? else null end,
                     judge_token = null, judge_lease_until = null,
                     next_judge_at = current_timestamp, updated_at = current_timestamp
                 where status = 'JUDGING' and judge_lease_until <= current_timestamp

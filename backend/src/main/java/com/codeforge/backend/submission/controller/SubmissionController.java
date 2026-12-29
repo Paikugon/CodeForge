@@ -1,5 +1,7 @@
 package com.codeforge.backend.submission.controller;
 
+import com.codeforge.backend.submission.dto.BulkRejudgeRequest;
+import com.codeforge.backend.submission.dto.BulkRejudgeResult;
 import org.springframework.security.access.prepost.PreAuthorize;
 import com.codeforge.backend.common.pagination.PaginationValidator;
 import com.codeforge.backend.submission.dto.SubmissionRequest;
@@ -34,6 +36,12 @@ public class SubmissionController {
             @Valid @RequestBody SubmissionRequest request,
             @AuthenticationPrincipal Jwt jwt) {
         return submissionService.create(request, Long.parseLong(jwt.getSubject()));
+    }
+
+    @PostMapping("/rejudge")
+    @PreAuthorize("hasRole('ADMIN')")
+    public BulkRejudgeResult bulk(@Valid @RequestBody BulkRejudgeRequest request) {
+        return submissionService.bulk(null, request);
     }
 
     @PostMapping("/{id}/rejudge")

@@ -1,5 +1,7 @@
 package com.codeforge.backend.submission.service;
 
+import com.codeforge.backend.submission.dto.BulkRejudgeRequest;
+import com.codeforge.backend.submission.dto.BulkRejudgeResult;
 import com.codeforge.backend.problem.enums.ProblemStatus;
 import com.codeforge.backend.problem.model.Problem;
 import com.codeforge.backend.problem.repository.ProblemRepository;
@@ -12,6 +14,9 @@ import com.codeforge.backend.submission.model.Submission;
 import com.codeforge.backend.submission.repository.SubmissionRepository;
 import com.codeforge.backend.user.repository.UserRepository;
 
+import jakarta.persistence.EntityManager;
+import java.util.Set;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -30,11 +35,13 @@ public class SubmissionService {
     private final SubmissionRepository submissionRepository;
     private final ProblemRepository problemRepository;
     private final UserRepository userRepository;
+    private final EntityManager entityManager;
 
     public SubmissionService(
             SubmissionRepository submissionRepository,
             ProblemRepository problemRepository,
-            UserRepository userRepository) {
+            UserRepository userRepository, EntityManager entityManager) {
+        this.entityManager = entityManager;
 
         this.submissionRepository = submissionRepository;
         this.problemRepository = problemRepository;
@@ -59,14 +66,59 @@ public class SubmissionService {
                 new ResponseStatusException(NOT_FOUND, SUBMISSION_NOT_FOUND)));
     }
 
+    @Transactional
+    public BulkRejudgeResult bulk(Long room, BulkRejudgeRequest request) {
+        var ids = request.ids();
+        if ((room == null && request.assignmentId() != null)
+                || (ids == null && request.problemId() == null && request.assignmentId() == null)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "CODE_INVALID_REJUDGE_SCOPE");
+        }
+        int queued = 0, deferred = 0, pending = 0;
+        long after = 0;
+        var page = PageRequest.of(0, 100);
+        // Bound the scan even when users keep submitting during the rejudge.
+        long last = submissionRepository.lastSubmissionId();
+        while (after < last) {
+            var batch = submissionRepository.lockBatch(room, request.assignmentId(), request.problemId(),
+                    ids != null, ids == null ? Set.of(0L) : ids, after, last, page);
+            for (var submission : batch) {
+                after = submission.getId();
+                switch (submission.getStatus()) {
+                    case PENDING -> pending++;
+                    case JUDGING -> {
+                        checkReady(submission);
+                        submission.requestRejudgeAfterCurrentAttempt();
+                        deferred++;
+                    }
+                    case COMPLETED, FAILED -> {
+                        requeue(submission);
+                        queued++;
+                    }
+                }
+            }
+            if (batch.size() < page.getPageSize()) break;
+            // Release loaded sources and diagnostics while keeping the batch atomic.
+            entityManager.flush();
+            entityManager.clear();
+        }
+        if (ids != null && queued + deferred + pending != ids.size()) {
+            throw new ResponseStatusException(NOT_FOUND, SUBMISSION_NOT_FOUND);
+        }
+        return new BulkRejudgeResult(queued, deferred, pending);
+    }
+
+    private void checkReady(Submission submission) {
+        var problem = problemRepository.findById(submission.getProblemId()).orElseThrow(() ->
+                new ResponseStatusException(NOT_FOUND, PROBLEM_NOT_FOUND));
+        requireReady(problem, submission.getLanguage());
+    }
+
     void requeue(Submission submission) {
         switch (submission.getStatus()) {
             case PENDING, JUDGING -> throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "CODE_SUBMISSION_ALREADY_QUEUED");
             case COMPLETED, FAILED -> {
-                var problem = problemRepository.findById(submission.getProblemId()).orElseThrow(() ->
-                        new ResponseStatusException(NOT_FOUND, PROBLEM_NOT_FOUND));
-                requireReady(problem, submission.getLanguage());
+                checkReady(submission);
                 submission.requeueForJudging(java.time.OffsetDateTime.now());
             }
         }
