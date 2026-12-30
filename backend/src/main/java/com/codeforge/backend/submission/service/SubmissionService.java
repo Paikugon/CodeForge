@@ -68,6 +68,15 @@ public class SubmissionService {
 
     @Transactional
     public BulkRejudgeResult bulk(Long room, BulkRejudgeRequest request) {
+        return bulkInScope(null, room, request);
+    }
+
+    @Transactional
+    public BulkRejudgeResult rejudgeContest(long contest, long problem) {
+        return bulkInScope(contest, null, new BulkRejudgeRequest(problem, null, null));
+    }
+
+    private BulkRejudgeResult bulkInScope(Long contest, Long room, BulkRejudgeRequest request) {
         var ids = request.ids();
         if ((room == null && request.assignmentId() != null)
                 || (ids == null && request.problemId() == null && request.assignmentId() == null)) {
@@ -79,7 +88,7 @@ public class SubmissionService {
         // Bound the scan even when users keep submitting during the rejudge.
         long last = submissionRepository.lastSubmissionId();
         while (after < last) {
-            var batch = submissionRepository.lockBatch(room, request.assignmentId(), request.problemId(),
+            var batch = submissionRepository.lockBatch(contest, room, request.assignmentId(), request.problemId(),
                     ids != null, ids == null ? Set.of(0L) : ids, after, last, page);
             for (var submission : batch) {
                 after = submission.getId();
@@ -124,7 +133,7 @@ public class SubmissionService {
         }
     }
 
-    static void requireReady(Problem problem, String language) {
+    public static void requireReady(Problem problem, String language) {
         if (!language.equalsIgnoreCase("cpp")
                 && !language.equalsIgnoreCase("java")
                 && !language.equalsIgnoreCase("python")) {
@@ -133,6 +142,10 @@ public class SubmissionService {
                     UNSUPPORTED_LANGUAGE);
         }
 
+        requireTests(problem);
+    }
+
+    public static void requireTests(Problem problem) {
         String directoryId = problem.getActiveTestCaseDirectoryId();
         if (directoryId == null || directoryId.isBlank()) {
             throw new ResponseStatusException(
@@ -156,6 +169,10 @@ public class SubmissionService {
             Long problemId,
             Pageable pageable) {
         return submissionRepository.findSummaries(false, null, problemId, null, pageable);
+    }
+
+    public SubmissionResponse ownerResponse(Submission submission) {
+        return toResponse(submission, Viewer.OWNER);
     }
 
     SubmissionResponse toResponse(Submission submission, Viewer viewer) {

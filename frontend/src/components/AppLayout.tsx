@@ -10,6 +10,7 @@ import {
   ChevronRight,
   Code2,
   GraduationCap,
+  Trophy,
   FileClock,
   Menu,
   Moon,
@@ -97,6 +98,14 @@ export default function AppLayout() {
             Practice
           </NavLink>
           <NavLink
+            to="/contests"
+            onClick={() => setMenuOpen(false)}
+            className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}
+          >
+            <Trophy size={19} />
+            {t("contest:title")}
+          </NavLink>
+          <NavLink
             to="/classrooms"
             onClick={() => setMenuOpen(false)}
             className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}
@@ -179,24 +188,26 @@ export default function AppLayout() {
             <span className="breadcrumb-root">Workspace</span>
             <ChevronRight size={14} />
             <strong>
-              {pathname.startsWith("/classrooms")
-                ? i18n.language === "vi"
-                  ? "Lớp học"
-                  : "Classrooms"
-                : pathname.startsWith("/admin/")
-                  ? problemManagementTitle
-                  : pathname.startsWith("/profile") ||
-                      pathname.startsWith("/users/")
-                    ? t("profile:title")
-                    : pathname === "/register"
-                      ? t("account:register")
-                      : pathname === "/login"
-                        ? t("auth.login")
-                        : pathname.startsWith("/submissions")
-                          ? t("submissionHistory:title")
-                          : pathname.startsWith("/problems/")
-                            ? "Problem"
-                            : "Practice"}
+              {pathname.startsWith("/contests")
+                ? t("contest:title")
+                : pathname.startsWith("/classrooms")
+                  ? i18n.language === "vi"
+                    ? "Lớp học"
+                    : "Classrooms"
+                  : pathname.startsWith("/admin/")
+                    ? problemManagementTitle
+                    : pathname.startsWith("/profile") ||
+                        pathname.startsWith("/users/")
+                      ? t("profile:title")
+                      : pathname === "/register"
+                        ? t("account:register")
+                        : pathname === "/login"
+                          ? t("auth.login")
+                          : pathname.startsWith("/submissions")
+                            ? t("submissionHistory:title")
+                            : pathname.startsWith("/problems/")
+                              ? "Problem"
+                              : "Practice"}
             </strong>
           </div>
 

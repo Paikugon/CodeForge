@@ -27,7 +27,8 @@ public class JudgeRateLimits implements WebMvcConfigurer {
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(new Cooldown(submitSeconds))
-                .addPathPatterns("/api/submissions", "/api/assignments/*/problems/*/submissions");
+                .addPathPatterns("/api/submissions", "/api/assignments/*/problems/*/submissions",
+                        "/api/contests/*/problems/*/submissions");
         registry.addInterceptor(new Cooldown(runSeconds))
                 .addPathPatterns("/api/problems/*/run", "/api/assignments/*/problems/*/run");
     }

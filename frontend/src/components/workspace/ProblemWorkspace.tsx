@@ -44,6 +44,7 @@ type Props = {
   detailLink?: (id: number) => string;
   error: (error: Error) => ReactNode;
   open?: boolean;
+  closedMessage?: string;
   blocked?: boolean;
   attempts?: ReactNode;
   deadline?: string;
@@ -390,7 +391,7 @@ export default function ProblemWorkspace(p: Props) {
               )}
             </span>
             {p.open === false
-              ? t("classroom:workspace.closedDraft")
+              ? p.closedMessage ?? t("classroom:workspace.closedDraft")
               : p.attempts}
           </div>
           <button

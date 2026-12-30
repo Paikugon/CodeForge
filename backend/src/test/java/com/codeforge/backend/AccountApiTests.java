@@ -73,6 +73,9 @@ class AccountApiTests {
     @BeforeEach
     void setup() throws Exception {
         jdbc.update("delete from submissions");
+        jdbc.update("delete from contest_entries");
+        jdbc.update("delete from contest_problems");
+        jdbc.update("delete from contests");
         jdbc.update("delete from problems");
         jdbc.update("delete from users");
         var user = register(201, "student", "Student@Example.com", PASSWORD);
@@ -323,6 +326,78 @@ class AccountApiTests {
         assertFalse(queue.complete(next, WA, null, null));
         assertTrue(queue.complete(queue.claim().orElseThrow(), WA, null, null));
         assertEquals(1, jdbc.queryForObject("select judge_attempts from submissions", Integer.class));
+    }
+
+    @Test
+    void contestLifecycleScoringIsolationAndRejudge() throws Exception {
+        long problem = publish();
+        String manager = admin();
+        var now = java.time.OffsetDateTime.now();
+        var create = Map.of("title", "Round", "startsAt", now.plusHours(1).toString(),
+                "endsAt", now.plusHours(2).toString(), "problemIds", java.util.List.of(problem));
+        call(401, "GET", "/contests", null, null);
+        call(403, "POST", "/contests", create, token);
+        long contest = call(201, "POST", "/contests", create, manager).get("id").asLong();
+        String path = "/contests/" + contest;
+        assertEquals(1, call(200, "GET", "/contests", null, token).get("totalElements").asInt());
+        assertEquals(0, call(200, "GET", path, null, token).get("problems").size());
+        var code = Map.of("language", "cpp", "sourceCode", "main");
+        String task = path + "/problems/" + problem;
+        String submit = task + "/submissions";
+        call(403, "POST", submit, code, token);
+        call(204, "POST", path + "/register", null, token);
+        call(204, "POST", path + "/register", null, token);
+        call(409, "POST", submit, code, token);
+        jdbc.update("update contests set starts_at=?", now.minusMinutes(5));
+        call(404, "POST", path + "/problems/999999/submissions", code, token);
+        long first = call(201, "POST", submit, code, token).get("id").asLong();
+        queue.complete(queue.claim().orElseThrow(), WA, "hidden", "hidden");
+        var detail = call(200, "GET", path + "/submissions/" + first, null, token);
+        assertEquals("main", detail.get("sourceCode").asString());
+        assertFalse(detail.toString().contains("hidden"));
+        call(404, "GET", path + "/submissions/" + first, null, manager);
+        call(404, "GET", "/submissions/" + first, null, token);
+        call(201, "POST", submit, code, token);
+        queue.complete(queue.claim().orElseThrow(), new JudgeResult(SubmissionVerdict.AC, 1, 2, 1, 1, null, null, null), null, null);
+        assertEquals(2, call(200, "GET", submit, null, token).get("totalElements").asInt());
+        assertEquals(0, call(200, "GET", "/submissions/me", null, token).get("totalElements").asInt());
+        var score = call(200, "GET", path, null, token).at("/standings/0");
+        assertEquals(1, score.get("solved").asInt());
+        assertEquals(25, score.get("penalty").asInt());
+        jdbc.update("update contests set ends_at=?", now.minusMinutes(1));
+        call(409, "POST", submit, code, token);
+        call(409, "POST", path + "/register", null, manager);
+        call(403, "POST", task + "/rejudge", null, token);
+        assertEquals(0, call(200, "POST", "/submissions/rejudge", Map.of("problemId", problem), manager).get("queued").asInt());
+        assertEquals(2, call(200, "POST", task + "/rejudge", null, manager).get("queued").asInt());
+        assertEquals(0, call(200, "GET", path, null, token).at("/standings/0/solved").asInt());
+    }
+
+    @Test
+    void contestRanksByPenaltyAndIgnoresCompileErrorsAndAttemptsAfterAc() throws Exception {
+        long problem = publish();
+        String manager = admin();
+        var now = java.time.OffsetDateTime.now();
+        var create = Map.of("title", "Scoring", "startsAt", now.minusMinutes(10).toString(),
+                "endsAt", now.plusHours(1).toString(), "problemIds", java.util.List.of(problem));
+        String path = "/contests/" + call(201, "POST", "/contests", create, manager).get("id").asLong();
+        String submit = path + "/problems/" + problem + "/submissions";
+        var code = Map.of("language", "cpp", "sourceCode", "main");
+        for (String actor : java.util.List.of(manager, token)) {
+            call(204, "POST", path + "/register", null, actor);
+            var first = actor.equals(manager) ? SubmissionVerdict.WA : SubmissionVerdict.CE;
+            for (var verdict : java.util.List.of(first, SubmissionVerdict.AC, SubmissionVerdict.WA, SubmissionVerdict.AC)) {
+                call(201, "POST", submit, code, actor);
+                var result = new JudgeResult(verdict, 1, 2, 1, 1, null, null, null);
+                assertTrue(queue.complete(queue.claim().orElseThrow(), result, null, null));
+            }
+        }
+        var board = call(200, "GET", path, null, manager).get("standings");
+        assertEquals(id, board.get(0).get("userId").asLong());
+        assertEquals(1, board.get(0).get("solved").asInt());
+        assertEquals(10, board.get(0).get("penalty").asInt());
+        assertEquals(30, board.get(1).get("penalty").asInt());
+        assertEquals(0, call(200, "GET", path + "?standings=false", null, token).get("standings").size());
     }
 
     private long enqueue() throws Exception {

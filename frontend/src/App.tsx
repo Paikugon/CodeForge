@@ -9,6 +9,7 @@ import {
 import AppLayout from "./components/AppLayout";
 import PasswordChangeGuard from "./components/PasswordChangeGuard";
 
+const ContestsPage = lazy(() => import("./pages/ContestsPage"));
 const ClassroomsPage = lazy(() => import("./pages/classrooms/ClassroomsPage"));
 const ProblemList = lazy(() => import("./components/ProblemList"));
 const ProblemDetailPage = lazy(() => import("./pages/ProblemDetailPage"));
@@ -51,6 +52,10 @@ export default function App() {
           <Route
             path="/classrooms/:roomId?/:assignmentId?"
             element={<ClassroomsPage />}
+          />
+          <Route
+            path="/contests/:contestId?/:problemId?"
+            element={<ContestsPage />}
           />
           <Route path="/problems" element={<ProblemList />} />
           <Route path="/problems/:id" element={<ProblemDetailPage />} />

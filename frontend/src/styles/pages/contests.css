@@ -1,0 +1,141 @@
+.contests {
+  min-width: 0;
+  color: var(--text);
+}
+.contests h1,
+.ct-actions,
+.ct-back,
+.ct-time,
+.ct-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.contests h1 {
+  margin: 14px 0;
+  font-size: 26px;
+  overflow-wrap: anywhere;
+}
+.contests h1 svg,
+.ct-back,
+.ct-card a,
+.ct-create summary {
+  color: var(--orange);
+}
+.contests h2 {
+  margin: 28px 0 12px;
+  font-size: 19px;
+}
+.contests p,
+.ct-time {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.ct-time,
+.ct-actions {
+  flex-wrap: wrap;
+  margin: 8px 0;
+}
+.ct-time strong {
+  font-size: 13px;
+}
+.ct-time .RUNNING,
+.ct-ac {
+  color: #15824c;
+  font-weight: 700;
+}
+.ct-time .UPCOMING {
+  color: var(--orange);
+}
+.ct-back {
+  width: fit-content;
+  font-weight: 600;
+}
+.ct-card,
+.ct-create,
+.ct-table {
+  margin: 10px 0;
+  background: var(--white);
+  border-radius: 12px;
+  border: 1px solid var(--border);
+}
+.ct-card,
+.ct-create {
+  padding: 16px 20px;
+}
+.ct-card {
+  justify-content: space-between;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.ct-card .ct-time {
+  margin-bottom: 0;
+}
+.ct-card:hover {
+  border-color: var(--orange);
+}
+.ct-card a,
+.ct-create summary {
+  font-weight: 650;
+}
+.ct-card svg,
+.ct-card button {
+  flex-shrink: 0;
+}
+.ct-create summary {
+  cursor: pointer;
+}
+.ct-create form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
+  gap: 14px;
+  margin-top: 18px;
+}
+.ct-create label {
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+}
+.ct-create input {
+  min-width: 0;
+  padding: 10px;
+  font: inherit;
+  background: var(--bg);
+  color: var(--text);
+  border-radius: 8px;
+  border: 1px solid var(--border);
+}
+.ct-create p,
+.ct-create button {
+  grid-column: 1/-1;
+  margin: 0;
+  justify-self: start;
+}
+.ct-table {
+  overflow: auto;
+}
+.ct-table table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 14px;
+}
+.ct-table th,
+.ct-table td {
+  padding: 14px;
+  text-align: center;
+  white-space: nowrap;
+}
+.ct-table :is(th, td):nth-child(2) {
+  text-align: left;
+}
+.ct-table th {
+  background: var(--bg);
+  color: var(--muted);
+}
+.ct-table td {
+  border-top: 1px solid var(--border);
+}
+.ct-me {
+  background: var(--orange-soft);
+}

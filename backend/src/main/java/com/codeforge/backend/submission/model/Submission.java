@@ -41,6 +41,13 @@ public class Submission {
     @Column(name = "attempt_number", updatable = false)
     private Integer attemptNumber;
 
+    private Long contestId;
+
+    public void enterContest(long id) {
+        context = SubmissionContext.CONTEST;
+        contestId = id;
+    }
+
     public void assign(long linkId, boolean late, int attemptNumber) {
         this.context = SubmissionContext.ASSIGNMENT;
         this.assignmentProblemId = linkId;
